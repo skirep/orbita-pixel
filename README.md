@@ -15,7 +15,7 @@ Una sala 3D de Dejoco Arts amb un personatge 2D pixel art i una càmera orbital.
 
 ## Sprites
 
-Cada fotograma es renderitza a 132 × 192 píxels. Els fotogrames d’atac tenen un llenç de 240 × 192 per encabir el recorregut de l’espasa i mantenen la mateixa escala que la resta. Cada fotograma té 360 vistes, amb 0° al davant i 180° al darrere.
+Cada fotograma es renderitza a 264 × 384 píxels. Els fotogrames d’atac tenen un llenç de 480 × 384 per encabir el recorregut de l’espasa i mantenen la mateixa escala que la resta. Cada fotograma té 360 vistes, amb 0° al davant i 180° al darrere.
 
 | Animació | Fotogrames | Vistes per personatge |
 | --- | ---: | ---: |
@@ -26,6 +26,6 @@ Cada fotograma es renderitza a 132 × 192 píxels. Els fotogrames d’atac tenen
 | Espasa | 14 | 5.040 |
 | Total | 58 | 20.880 |
 
-El botó **Sprites** exporta les imatges del personatge seleccionat. Tria un interval de 15 angles per descarregar un PNG transparent o els 360° per descarregar un ZIP amb 24 PNG. Cada fila és un fotograma i cada columna és un dels 15 graus consecutius de l’interval.
+El botó **Sprites** exporta les imatges del personatge seleccionat. Tria un interval de 8 angles o els 360°. Cada PNG transparent té un fotograma per fila i un grau de l’interval per columna. L’exportació empaqueta els PNG en un ZIP quan cal més d’un full. El nom de cada PNG n’indica els angles i els fotogrames.
 
 Per executar l’escena en local, obre `index.html`. No cal instal·lar dependències ni compilar.

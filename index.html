@@ -48,7 +48,7 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
 </div>
 <dialog id="sprites">
   <h2>Fulls de sprites</h2>
-  <p>Descarrega les vistes del personatge seleccionat. Cada PNG transparent conté 15 angles per fila i un fotograma d’animació per fila.</p>
+  <p>Descarrega les vistes del personatge seleccionat. Cada PNG transparent conté 8 angles per fila i un fotograma d’animació per fila. Si l’exportació té més d’un full, es descarrega en ZIP.</p>
   <div class="fields">
     <label for="action">Animació</label>
     <select id="action"><option value="idle">Repòs</option><option value="walk">Caminar</option><option value="run">Córrer</option><option value="jump">Saltar</option><option value="attack">Espasa</option></select>
@@ -58,5 +58,5 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
   <form method="dialog"><button type="button" id="exportSprites">Descarrega</button><button>Tanca</button></form>
   <p id="exportStatus" role="status"></p>
 </dialog>
-<script src="./game.js?v=2" defer></script>
+<script src="./game.js?v=3" defer></script>
 </html>
