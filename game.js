@@ -422,15 +422,75 @@ function polygon(points,color) {
 }
 
 const renderCastle=createCastleRenderer();
+const reducedCastleMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const fallbackSurfaces=castle.surfaces.map(surface=>({...surface,center:surface.points.reduce(
   (center,p)=>center.map((value,i)=>value+p[i]/surface.points.length),[0,0,0])}));
+const fallbackShafts=[[-1.58,'33,151,233'],[0,'156,92,228'],[1.58,'33,151,233']];
+const orrerySpins=[.24,-.44,.66,.69,.69];
+
+function castleHalo(position,size,color,strength){
+  const point=view(position);
+  if(point[2]<near)return;
+  const [x,y]=project(point),radius=Math.min(height*.4,camera.focal*size/point[2]);
+  const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+  glow.addColorStop(0,`rgba(${color},${strength})`);
+  glow.addColorStop(1,`rgba(${color},0)`);
+  ctx.fillStyle=glow;
+  ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+}
+
+function drawFallbackGlass(){
+  for(const [across,color] of fallbackShafts){
+    const from=view([34.8,.058,27.18+across]),to=view([30.6,.058,26.8+across]);
+    if(from[2]<near && to[2]<near)continue;
+    const a=project(from[2]<near?intersect(from,to):from);
+    const b=project(to[2]<near?intersect(to,from):to);
+    const light=ctx.createLinearGradient(...a,...b);
+    light.addColorStop(0,`rgba(${color},0)`);
+    light.addColorStop(.48,`rgba(${color},.6)`);
+    light.addColorStop(1,`rgba(${color},0)`);
+    polygon([[34.8,.058,26.86+across],[30.6,.058,26.35+across],
+      [30.6,.058,27.25+across],[34.8,.058,27.5+across]],light);
+  }
+}
+
 function drawRoom(time) {
+  time=reducedCastleMotion.matches ? 0 : time;
   if(renderCastle && renderCastle(time))return;
+  const zone=castle.zoneAt(camera.x,camera.z);
+  const [ox,oy,oz]=castle.orrery;
+  const hover=.10*Math.sin(time*1.35);
+  const rotations=orrerySpins.map((rate,i)=>{
+    const angle=time*rate+i*.76;
+    return [Math.cos(angle),Math.sin(angle)];
+  });
   ctx.fillStyle='#252229';
   ctx.fillRect(0,0,width,height);
   for(const s of fallbackSurfaces)s.depth=view(s.center)[2];
   fallbackSurfaces.sort((a,b)=>b.depth-a.depth);
-  for(const s of fallbackSurfaces)if(s.depth>-12)polygon(s.points,s.color);
+  for(const s of fallbackSurfaces){
+    if(s.depth<=-12)continue;
+    if(s.material>=6){
+      if(zone?.emblem!==0)continue;
+      const [cos,sin]=rotations[s.material-6];
+      polygon(s.points.map(([x,y,z])=>[
+        ox+(x-ox)*cos+(z-oz)*sin,
+        y+hover+(s.material===10 ? .18*Math.sin(time*1.9+x*4+z*3) : 0),
+        oz-(x-ox)*sin+(z-oz)*cos
+      ]),s.color);
+    }else if(s.material===4){
+      polygon(s.points.map(([x,y,z])=>[
+        x+Math.max(0,y-2.54)*.17*Math.sin(time*9+x+z),y,z
+      ]),s.color);
+    }else polygon(s.points,s.color);
+  }
+  if(zone?.emblem===2)drawFallbackGlass();
+  if(zone?.emblem===0)castleHalo([ox,oy+hover,oz],1.2,'255,172,78',.32);
+  for(const {position,zone:torchZone} of castle.torches){
+    if(torchZone!==zone)continue;
+    const strength=.28+.035*Math.sin(time*7.7+position[0]*2.17+position[2]*4.23);
+    castleHalo(position,.95,'255,149,67',strength);
+  }
 }
 
 function drawShadow(actor) {

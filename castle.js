@@ -17,7 +17,7 @@ const castle = (() => {
   }
   const contains=(s,x,z)=>Math.abs(x-s.x)<=s.hx+.00001 && Math.abs(z-s.z)<=s.hz+.00001;
   const zoneAt=(x,z)=>zones.find(s=>contains(s,x,z));
-  const edges=[], surfaces=[];
+  const edges=[], surfaces=[], torches=[];
   const orrery=[-3.10,3.22,-4.55];
   function face(points,color,material=0){
     surfaces.push({points,color,material});
@@ -142,6 +142,7 @@ const castle = (() => {
       }
       if(hall || !connects){
         for(const u of hall?[-extent+1.6,extent-1.6]:[0]){
+          torches.push({position:local(u,2.73,.27),zone:s});
           rect(u-.12,1.72,u+.12,2.29,'#4e4135',0,.14);
           panel([[u-.07,2.02],[u+.07,2.02],[u+.18,2.54],[u-.18,2.54]],'#775940',0,.23);
           panel([[u-.115,2.54],[u-.135,2.79],[u+.01,3.05],[u+.035,2.85],[u+.12,2.93],[u+.105,2.58]],'#ffa34f',4,.26);
@@ -191,7 +192,7 @@ const castle = (() => {
       return dx*dx+dz*dz>=radius*radius;
     });
   }
-  return {surfaces,orrery,zoneAt,walkable};
+  return {surfaces,torches,orrery,zoneAt,walkable};
 })();
 
 function createCastleRenderer(){
@@ -340,7 +341,6 @@ function createCastleRenderer(){
     const attr=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,n,gl.FLOAT,false,28,offset);
   }
   const loc=Object.fromEntries(['eye','yaw','tilt','scale','shift','time','orrery'].map(key=>[key,gl.getUniformLocation(program,key)]));
-  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   gl.uniform3fv(loc.orrery,castle.orrery);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(.12,.11,.13,1);
   return time=>{
@@ -350,7 +350,7 @@ function createCastleRenderer(){
     const w=Math.max(1,Math.min(canvas.width,Math.round(width*density)));
     const h=Math.max(1,Math.min(canvas.height,Math.round(height*density)));
     if(w!==target.width||h!==target.height){target.width=w;target.height=h;gl.viewport(0,0,w,h);}
-    gl.uniform1f(loc.time,reducedMotion.matches?0:time);
+    gl.uniform1f(loc.time,time);
     gl.uniform3f(loc.eye,camera.x,camera.y,camera.z);gl.uniform2f(loc.yaw,sinCam,cosCam);gl.uniform2f(loc.tilt,sinPitch,cosPitch);
     gl.uniform2f(loc.scale,2*camera.focal/width,2*camera.focal/height);gl.uniform2f(loc.shift,2*centerX/width-1,1-2*centerY/height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,data.length/7);
