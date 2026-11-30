@@ -424,8 +424,8 @@ function polygon(points,color) {
 const renderCastle=createCastleRenderer();
 const fallbackSurfaces=castle.surfaces.map(surface=>({...surface,center:surface.points.reduce(
   (center,p)=>center.map((value,i)=>value+p[i]/surface.points.length),[0,0,0])}));
-function drawRoom() {
-  if(renderCastle && renderCastle())return;
+function drawRoom(time) {
+  if(renderCastle && renderCastle(time))return;
   ctx.fillStyle='#252229';
   ctx.fillRect(0,0,width,height);
   for(const s of fallbackSurfaces)s.depth=view(s.center)[2];
@@ -825,14 +825,15 @@ function simulate(dt) {
   player.clock+=dt;
 }
 
-let last;
+let last, castleTime=0;
 function loop(now) {
   const dt=clamp((now-(last??now))/1000,0,.05);
   last=now;
   if(!modalOpen()) {
     simulate(dt);
     placeCamera();
-    drawRoom();
+    castleTime+=dt;
+    drawRoom(castleTime);
     drawActors();
   }
   requestAnimationFrame(loop);
