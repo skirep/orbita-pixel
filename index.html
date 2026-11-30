@@ -21,6 +21,13 @@ button,select{background:#1b272ce8;color:var(--ink);border:1px solid var(--line)
 .look{display:flex;align-items:flex-end;gap:12px}.actions{display:grid;gap:7px;margin-bottom:22px}.actions button{min-height:40px}.actions #attack{border-color:#f6b47199;color:var(--accent)}.actions #attack:active,.actions #attack[data-held=true]{color:#1a2329}
 .hint{margin:0 0 3px;font:12px ui-monospace,monospace;color:#f7e6cc;text-align:center}
 dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;padding:24px;background:#1b252b;color:var(--ink);pointer-events:auto}dialog::backdrop{background:#0d1117c5}dialog h2{margin:0 0 14px}dialog p{max-width:42ch;font-size:14px;line-height:1.55}dialog form{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}dialog select{padding:8px}.fields{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+#iriaArt{width:min(960px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;overscroll-behavior:contain}
+.art-header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#1b252b;z-index:1;border-bottom:1px solid var(--line)}
+.art-header h2,.art-header form{margin:0}.art-note{margin:14px 18px}.art-grid{display:grid;gap:18px;padding:0 18px 18px}
+.art-grid figure{margin:0}.art-grid figcaption{margin-bottom:6px;color:#f6e2c3;font-size:14px}
+.art-grid a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#323036}
+.art-grid a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.art-grid img{display:block;width:100%;height:auto}
 @media (pointer:coarse),(max-width:680px){.hint{display:none}}
 @media(max-width:520px){.hud{padding-inline:14px}.look{gap:8px}button{padding-inline:8px}.brand,.caption,#telemetry,button{font-size:10px}}
 @media(max-height:460px){.stick{--d:78px}.hud{padding-block:12px}.actions button{min-height:32px;padding-block:5px}}
@@ -39,6 +46,7 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
         <select id="warriorCombo" aria-label="Combo d’Iria" hidden>
           <option value="combo-01">Combo ràpid</option><option value="combo-02">Combo pesant</option><option value="combo-03">Combo acrobàtic</option>
         </select>
+        <button id="openIriaArt" type="button" aria-haspopup="dialog">Art d’Iria</button>
         <button id="openSprites" type="button">Sprites</button>
       </div>
     </div>
@@ -64,7 +72,44 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
   <form method="dialog"><button type="button" id="exportSprites">Descarrega</button><button>Tanca</button></form>
   <p id="exportStatus" role="status"></p>
 </dialog>
+<dialog id="iriaArt" aria-labelledby="iriaArtTitle" aria-describedby="iriaArtNote">
+  <div class="art-header">
+    <h2 id="iriaArtTitle">Art d’Iria</h2>
+    <form method="dialog"><button autofocus>Tanca</button></form>
+  </div>
+  <p id="iriaArtNote" class="art-note">Làmines de referència del nou disseny. Toca una imatge per obrir-la a mida completa.</p>
+  <div class="art-grid">
+    <figure>
+      <figcaption>Flanc dret</figcaption>
+      <a href="./female-warrior/reference/iria-right-turnaround.webp" target="_blank" rel="noopener">
+        <img src="./female-warrior/reference/iria-right-turnaround.webp" width="2172" height="724" loading="lazy"
+          alt="Iria vista des de tres angles del flanc dret, amb l’espasa a la mà més propera">
+      </a>
+    </figure>
+    <figure>
+      <figcaption>Flanc esquerre</figcaption>
+      <a href="./female-warrior/reference/iria-left-turnaround.webp" target="_blank" rel="noopener">
+        <img src="./female-warrior/reference/iria-left-turnaround.webp" width="2172" height="724" loading="lazy"
+          alt="Iria vista des de tres angles del flanc esquerre, amb l’espasa a la mà més allunyada">
+      </a>
+    </figure>
+    <figure>
+      <figcaption>Disseny principal</figcaption>
+      <a href="./female-warrior/reference/iria-master.webp" target="_blank" rel="noopener">
+        <img src="./female-warrior/reference/iria-master.webp" width="1536" height="1024" loading="lazy"
+          alt="Vistes frontal, lateral i posterior d’Iria, amb detalls de la cara, l’armadura i l’espasa">
+      </a>
+    </figure>
+    <figure>
+      <figcaption>Estudi de gir de 360°</figcaption>
+      <a href="./female-warrior/reference/iria-turnaround-study.webp" target="_blank" rel="noopener">
+        <img src="./female-warrior/reference/iria-turnaround-study.webp" width="1254" height="1254" loading="lazy"
+          alt="Làmina amb setze vistes d’Iria en posició de repòs al voltant de tot el personatge">
+      </a>
+    </figure>
+  </div>
+</dialog>
 <script src="./castle.js?v=1" defer></script>
 <script src="./female-warrior/warrior-sprites.js?v=1" defer></script>
-<script src="./game.js?v=7" defer></script>
+<script src="./game.js?v=8" defer></script>
 </html>

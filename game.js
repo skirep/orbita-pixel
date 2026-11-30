@@ -525,6 +525,8 @@ const keys=new Set();
 const supported=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
   'KeyQ','KeyE','KeyF','Space','ShiftLeft','ShiftRight']);
 const dialog=document.querySelector('#sprites');
+const artDialog=document.querySelector('#iriaArt');
+const modalOpen=()=>dialog.open || artDialog.open;
 const runButton=document.querySelector('#run');
 const jumpButton=document.querySelector('#jump');
 const attackButton=document.querySelector('#attack');
@@ -568,7 +570,7 @@ function resetInput() {
 addEventListener('blur',resetInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden) resetInput();});
 addEventListener('keydown',event=>{
-  if(dialog.open || !supported.has(event.code) || event.ctrlKey || event.metaKey || event.altKey ||
+  if(modalOpen() || !supported.has(event.code) || event.ctrlKey || event.metaKey || event.altKey ||
     event.target instanceof HTMLSelectElement ||
     (event.target instanceof HTMLButtonElement && event.code==='Space')) return;
   event.preventDefault();
@@ -688,7 +690,7 @@ let last;
 function loop(now) {
   const dt=clamp((now-(last??now))/1000,0,.05);
   last=now;
-  if(!dialog.open) {
+  if(!modalOpen()) {
     simulate(dt);
     placeCamera();
     drawRoom();
@@ -716,6 +718,13 @@ document.querySelector('#openSprites').addEventListener('click',()=>{
   dialog.showModal();
 });
 dialog.addEventListener('close',()=>exportJob?.abort());
+
+function openIriaArt() {
+  resetInput();
+  artDialog.showModal();
+}
+document.querySelector('#openIriaArt').addEventListener('click',openIriaArt);
+if(new URLSearchParams(location.search).get('art')==='iria') openIriaArt();
 
 // PNG data is already compressed, so the ZIP stores each PNG without recompressing it.
 async function zipSheets(files) {
