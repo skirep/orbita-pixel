@@ -438,7 +438,8 @@ function drawPlayer() {
   const pixels = camera.focal/position[2]/spriteScale;
   const cameraAngle = turn(camera.theta-player.facing)/RAD;
   const angle = Math.round(cameraAngle)%360;
-  const pose = activeWarrior()?.sample(cameraAngle);
+  const idlePreview=player.actor==='exploradora' && player.state==='idle' ? warriorIdle : undefined;
+  const pose = activeWarrior()?.sample(cameraAngle) ?? idlePreview?.sample(cameraAngle,player.clock);
   if (pose) {
     const [left,top] = pose.offset;
     const [, , w,h] = pose.rect;
@@ -534,7 +535,7 @@ const character=document.querySelector('#character');
 let jumpRequested=false, attackRequested=false, runPointer=null, drag=null;
 const warriorQuality=document.querySelector('#warriorQuality');
 const warriorCombo=document.querySelector('#warriorCombo');
-let warrior, warriorRequest;
+let warrior, warriorRequest, warriorIdle, warriorIdleRequest;
 const activeWarrior=()=>player.actor==='exploradora' ? warrior : undefined;
 function updateWarriorControls() {
   warriorQuality.hidden=warriorCombo.hidden=!activeWarrior();
@@ -543,8 +544,15 @@ function selectCharacter() {
   if (!Object.hasOwn(actors,character.value)) return;
   player.actor=character.value;
   activeWarrior()?.reset();
+  if (player.actor==='exploradora') warriorIdle?.reset();
   updateWarriorControls();
-  if (player.actor==='exploradora' && !warriorRequest && location.protocol!=='file:') {
+  if (player.actor!=='exploradora' || location.protocol==='file:') return;
+  if (!warriorIdleRequest) {
+    warriorIdleRequest=WarriorSprites.loadIdle(new URL('./female-warrior/preview/',document.baseURI))
+      .then(idle=>{warriorIdle=idle;})
+      .catch(()=>{ /* The procedural sprite covers unavailable assets. */ });
+  }
+  if (!warriorRequest) {
     warriorRequest=WarriorSprites.load(new URL('./female-warrior/runtime/',document.baseURI))
       .then(packedWarrior=>{
         warrior=packedWarrior;
@@ -555,6 +563,7 @@ function selectCharacter() {
 }
 character.addEventListener('change',selectCharacter);
 warriorQuality.addEventListener('change',()=>activeWarrior()?.setQuality(warriorQuality.value));
+if(new URLSearchParams(location.search).get('character')==='iria') character.value='exploradora';
 selectCharacter();
 function resetInput() {
   keys.clear();
