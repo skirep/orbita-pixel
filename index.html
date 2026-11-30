@@ -33,6 +33,12 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
       <output id="telemetry">Repòs · 000°</output>
       <div class="toolbar">
         <select id="character" aria-label="Personatge"><option value="explorador">Dàmar</option><option value="exploradora">Iria</option></select>
+        <select id="warriorQuality" aria-label="Qualitat d’Iria" hidden>
+          <option value="ultra">Ultra</option><option value="high" selected>Alta</option><option value="low">Baixa</option>
+        </select>
+        <select id="warriorCombo" aria-label="Combo d’Iria" hidden>
+          <option value="combo-01">Combo ràpid</option><option value="combo-02">Combo pesant</option><option value="combo-03">Combo acrobàtic</option>
+        </select>
         <button id="openSprites" type="button">Sprites</button>
       </div>
     </div>
@@ -59,5 +65,6 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
   <p id="exportStatus" role="status"></p>
 </dialog>
 <script src="./castle.js?v=1" defer></script>
-<script src="./game.js?v=6" defer></script>
+<script src="./female-warrior/warrior-sprites.js?v=1" defer></script>
+<script src="./game.js?v=7" defer></script>
 </html>

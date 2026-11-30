@@ -2,7 +2,7 @@
 
 La [referència visual principal](reference/iria-master.webp) fixa l'aspecte d'Iria per a la nova sèrie de sprites. Mostra el davant, el perfil dret, l'esquena i detalls de la cara, l'armadura i l'espasa. El joc encara fa servir la seva animació existent.
 
-L'[estudi de gir](reference/iria-turnaround-study.webp) conté 16 il·lustracions sobre fons transparent. Serveix per estudiar l'armadura, els cabells i l'espasa durant el gir. Algunes vistes són massa semblants entre elles i hi ha vores retallades, de manera que la làmina queda fora del conjunt de PNG de producció.
+L'[estudi de gir](reference/iria-turnaround-study.webp) conté 16 il·lustracions sobre fons transparent. Serveix per estudiar l'armadura, els cabells i l'espasa durant el gir. Algunes vistes són massa semblants entre elles i hi ha vores retallades, de manera que la làmina queda fora del conjunt de PNG de producció. El [nou estudi del flanc dret](reference/iria-right-turnaround.webp) treballa per separat l'oblic frontal, el perfil i l'oblic posterior.
 
 ## Fitxers mestres
 
@@ -20,3 +20,15 @@ python3 female-warrior/pack_sprites.py female-warrior/sprites/ultra --output iri
 La primera ordre comprova el recompte, noms, dimensions, format, transparència, marges i duplicats de píxel. La segona exporta els PNG individuals en les tres qualitats, els atles de fins a 4096 × 4096 amb marges transparents de 2 píxels i les coordenades a `metadata/atlas-layout.json`. Cada registre inclou el rectangle retallat i el desplaçament cap al llenç original. Les variants de 256 i 128 píxels es redimensionen per veí més proper.
 
 La revisió visual ha de confirmar que cada PNG s'ha creat a escala nativa, les 16 vistes són coherents i la fase, l'espasa i els peus mantenen el registre correcte. Les durades, pivots, punts d'unió, col·lisions i finestres de combat requereixen els fotogrames finals.
+
+## Connexió amb el joc
+
+Mantén els PNG individuals al paquet d'art. Per al joc, copia els directoris exportats `atlases/` i `metadata/` a `female-warrior/runtime/` i completa les metadades següents:
+
+| Fitxer | Camps que utilitza el joc |
+| --- | --- |
+| `metadata/character.json` | `pivot` amb `[x, y]` des del cantó superior esquerre d'un llenç de 512 px i `pixelsPerUnit` a la mateixa escala. |
+| `metadata/animations.json` | Un objecte per animació, amb `durationsMs` i un valor per fotograma. Els tres combos inclouen `chainWindowMs` amb l'inici i final de la finestra d'encadenament. `jump` inclou `airborne` amb el primer i últim índex aeri, a partir de zero. |
+| `metadata/atlas-layout.json` | Fulls, rectangles i desplaçaments per qualitat, animació i angle. El genera l'exportador. |
+
+Serveix el projecte per HTTP i selecciona **Iria**. Quan les metadades passen la validació, apareixen els selectors de qualitat i combo. F o **Espasa** executa el combo seleccionat. Prem el mateix control durant la finestra d'encadenament per posar el següent combo a la cua. El visor carrega els atles al vol i manté el fotograma quan gira la càmera. El castell usa el renderitzador Canvas/WebGL existent.
