@@ -16,7 +16,7 @@ const spriteHeight = 384;
 const spriteScale = 144;
 const spriteFoot = 322;
 const attackDuration = .57;
-const actors = {explorador: 'Explorador', exploradora: 'Exploradora'};
+const actors = {explorador: 'Dàmar', exploradora: 'Iria'};
 const spriteSize = action => action === 'attack' ? attackWidth : spriteWidth;
 const pitch = 0.22;
 const sinPitch = Math.sin(pitch);
@@ -47,33 +47,7 @@ const faces = [
 
 const meshSurfaces=new Map();
 function model(actor, action, frame) {
-  const female = actor === 'exploradora';
-  const attack = action === 'attack';
-  const swing = frame / (frameCounts.attack - 1);
-  const wind = Math.sin(clamp(swing/.29,0,1)*Math.PI/2);
-  const cut = Math.pow(clamp((swing-.29)/.29,0,1),.82);
-  const recover = clamp((swing-.62)/.38,0,1);
-  const strike = attack ? Math.sin(Math.PI*swing) : 0;
-  const bodyYaw = attack ? (.42*wind-1.07*cut)*(1-recover) : Math.sin(frame*TAU/frameCounts[action])*(action==="run" ? .14 : action==="walk" ? .085 : .014);
-  const spin = ([x,y,z]) => [x*Math.cos(bodyYaw)+z*Math.sin(bodyYaw), y,
-    z*Math.cos(bodyYaw)-x*Math.sin(bodyYaw)];
-  const boxes = [];
-  const phase = frame * TAU / frameCounts[action];
-  const step = Math.sin(phase);
-  const pace = action === 'run' ? 1 : action === 'walk' ? .58 : 0;
-  const airborne = action === 'jump';
-  const progress = frame / (frameCounts.jump - 1);
-  const lift = airborne ? Math.sin(progress * Math.PI) : 0;
-  const compress = airborne ? (1 - lift) * .08 : 0;
-  const bob = pace ? Math.abs(Math.cos(phase)) * .075 * pace : .009 * step;
-  const hip = .91 + bob - compress - strike*.085;
-  const rust = female ? 0x366c6a : 0x995233;
-  const amber = female ? 0x639d93 : 0xc78351;
-  const brown = female ? 0x304b47 : 0x67402e;
-  const navy = female ? 0x434b43 : 0x414c56, dark = 0x2c353c, boots = 0x352e2a;
-  const skin = female ? 0xbd8061 : 0xa97356;
-  const strap = 0x303641, gold = 0xe9bb74;
-  const slope = action === 'run' ? .16 : .04;
+  const boxes=[];
   function box(x, y, z, w, h, d, color, transform = ([px, py, pz]) => [px, py, pz]) {
     boxes.push({color, surfaces:faces, points: [
       [-1,-1,-1], [1,-1,-1], [1,1,-1], [-1,1,-1],
@@ -148,300 +122,145 @@ function model(actor, action, frame) {
     });
     shaped(rings,color,([px,py,pz])=>transform([px+x,py+y,pz+z]),undefined,12);
   }
-  function sword(hand, direction) {
-    const local = basis(hand,direction);
-    shaped([[-.17,.03,.026],[-.145,.047,.044],[-.12,.028,.027],[.086,.031,.025]],
-      0x6d4b36,local,undefined,8);
-    for(let i=0;i<6;i++) box(0,-.117+i*.028,0,.067,.009,.06,0x9b744f,local);
-    shaped([[.112,.047,.024],[.184,.063,.028],[.659,.047,.021],[.794,.012,.008],[.835,.0004,.0004]],
-      0xaebabe,local,undefined,4);
-    box(0,.405,0,.012,.42,.057,0xc5d3da,local);
-    sculpt(0,.084,0,.142,.035,.042,0xb48954,local);
-    for (const side of [-1,1]) sculpt(side*.119,.061,0,.027,.03,.034,0x896342,local);
-  }
-  for (const side of [-1, 1]) {
-    const x = side * (female ? .152 : .143);
-    const stride = step * side * pace;
-    const tuck = airborne ? lift * (side === 1 ? .24 : .12) : 0;
-    const footY = airborne ? .105 + tuck : .09 + Math.max(0, Math.cos(phase) * side) * .22 * pace;
-    const footZ = airborne ? lift * side * .25 : stride * .55 + strike * side * .24;
-    const knee = [x, (hip + footY)/2, footZ*.49 + .075 + tuck*.65 + Math.max(0,Math.cos(phase)*side)*pace*.13];
-    segment([x, hip+.03, 0], knee, .213, .236, navy, (len, local) => {
-      box(side*.093,-len*.49,-.006,.033,.185,.142,dark,local);
-      box(side*.113,-len*.29,.003,.019,.034,.143,0x62665b,local);
-      for(let j=0;j<5;j++) box(side*.115,-len*.34-j*.024,.071,.009,.012,.008,0x838376,local);
-      strip([[side*.091,-len*.11,.053],[side*.11,-len*.42,.068],
-        [side*.088,-len*.88,.055]],.012,0x716f60,local);
+  const duelist=actor==='exploradora';
+  const phase=frame*TAU/frameCounts[action];
+  const gait=action==='run' ? 1 : action==='walk' ? .56 : 0;
+  const jump=action==='jump' ? Math.sin(Math.PI*frame/(frameCounts.jump-1)) : 0;
+  const t=action==='attack' ? frame/(frameCounts.attack-1) : 0;
+  const reach=Math.sin(t*Math.PI)**1.4;
+  const slash=Math.sin(t*TAU);
+  const height=(duelist ? .92 : .90)+gait*.04*Math.abs(Math.sin(phase))-.10*reach+.007*Math.cos(phase);
+  const twist=Math.sin(phase)*gait*.11+slash*.46;
+  const body=([x,y,z])=>[x*Math.cos(twist)+z*Math.sin(twist),height+y,
+    z*Math.cos(twist)-x*Math.sin(twist)+y*gait*.1];
+  const clothColor=duelist ? 0x88334e : 0x234a64;
+  const dark=duelist ? 0x42273c : 0x253343;
+  const metal=duelist ? 0xc89655 : 0xb7bbb4;
+  const gold=0xc6a06a, skin=duelist ? 0xc88b70 : 0x86563d;
+  const hair=duelist ? 0x332333 : 0xbbbab1;
+  const chest=duelist ? .215 : .266;
+  for(const side of [-1,1]){
+    const beat=side*Math.sin(phase), swing=Math.max(0,side*Math.cos(phase));
+    const x=side*(duelist ? .106 : .13);
+    const ankle=[x+side*reach*.083,.089+gait*swing*.21+jump*(side===1?.26:.15),
+      gait*beat*.44+side*.19*reach+jump*side*.17];
+    const knee=[x+side*.019,(height+ankle[1])*.5,ankle[2]*.49+.081+swing*gait*.12+jump*.13];
+    segment([x,height+.03,-.01],knee,duelist?.184:.222,.209,dark);
+    segment(knee,ankle,.159,.178,duelist?0x4e3034:0x435262,(length,local)=>{
+      sculpt(0,-length*.24,.078,.073,.112,.027,duelist?0x664149:metal,local);
+      for(const fraction of [.45,.74]) box(0,-length*fraction,.009,.152,.025,.146,0x6a5246,local);
     });
-    segment(knee, [x, footY+.037, footZ], .169, .185, dark, (len, local) => {
-      sculpt(0,-len*.15,.085,.07,.071,.03,0x52606a,local);
-      for(let j=0;j<3;j++) box(0,-len*.36-j*.06,.075,.128,.019,.032,0x5c5348,local);
-      box(.054,-len*.41,.095,.034,.037,.024,0xa3865c,local);
-      strip([[-.055,-len*.27,.078],[-.041,-len*.72,.085]],.009,0x737779,local);
-    });
-    const roll=pace*.36*Math.cos(phase)*side;
-    const boot=([px,py,pz])=>[x+px,footY+py*Math.cos(roll)-pz*Math.sin(roll),
-      footZ+pz*Math.cos(roll)+py*Math.sin(roll)];
-    shaped([[-.075,.081,.164,.059],[-.056,.102,.177,.058],[-.024,.098,.166,.052],
-      [.032,.095,.149,.044],[.086,.085,.106,.006],[.117,.074,.079,-.011]],
-      boots,boot,undefined,14);
-    shaped([[-.075,.087,.16,.058],[-.066,.106,.182,.06],
-      [-.043,.106,.179,.06],[-.035,.099,.172,.057]],0x49403a,boot,undefined,14);
-    strip([[-.092,-.043,.024],[-.091,-.039,.145],[-.059,-.039,.211],[.059,-.039,.211],
-      [.091,-.039,.145],[.092,-.043,.024]],.016,0x8f7961,boot);
-    for(let j=0;j<4;j++) box(0,.067-j*.009,.062+j*.025,.109-j*.01,.009,.008,0xb7a08a,boot);
+    const boot=([u,v,w])=>[ankle[0]+u,ankle[1]+v-w*gait*.22*side*Math.cos(phase),ankle[2]+w];
+    shaped([[-.077,.072,.149,.04],[-.059,.088,.173,.046],[-.01,.086,.164,.049],
+      [.044,.078,.126,.027],[.09,.071,.074]],0x493a36,boot);
+    strip([[-.072,-.033,.135],[0,-.038,.211],[.072,-.033,.135]],.013,metal,boot);
   }
-  const body = ([x,y,z]) => spin([x, hip+y, z+y*slope]);
-  const torso = (x,y,z,w,h,d,c) => box(x,y,z,w,h,d,c,body);
-  shaped([[-.055,.195,.13],[.006,.25,.153],[.088,.248,.167],[.148,.217,.154]],navy,body);
-  if (female) {
-    const neckline=(angle,ring,count)=>ring>=count-2 ? -.066*Math.max(0,Math.sin(angle))**8 : 0;
-    shaped([[.11,.223,.156],[.202,.185,.143],[.275,.205,.174,.018,.013],
-      [.313,.229,.193,.043,.048],[.361,.252,.202,.052,.082],
-      [.414,.247,.19,.04,.072],[.475,.214,.163,.02,.046]],
-      rust,body,neckline,30);
-    shaped([[.34,.198,.155,.029,.023],[.42,.222,.177,.035,.058],
-      [.451,.22,.173,.029,.048],[.486,.204,.149,.016,.011],
-      [.522,.143,.105], [.542,.08,.074]],skin,body,undefined,24);
-    for (const side of [-1,1]) {
-      strip([[side*.17,.449,.14],[side*.181,.491,.125],
-        [side*.153,.519,.039],[side*.149,.512,-.036],[side*.169,.476,-.12]],
-        .053,brown,body);
-      strip([[side*.014,.409,.205],[side*.063,.417,.229],[side*.096,.431,.228],
-        [side*.13,.45,.194],[side*.167,.466,.149]],.012,0x93a38b,body);
-      strip([[side*.107,.152,.136],[side*.126,.234,.149],
-        [side*.156,.31,.21],[side*.186,.363,.225]],.009,0x819484,body);
-      torso(side*.169,.476,.119,.043,.022,.021,gold);
+  shaped([[-.076,.221,.147],[.045,duelist?.213:.243,.14],[.16,duelist?.163:.19,.126],[.27,duelist?.177:chest,duelist?.133:.15],
+    [.41,chest+.025,.167],[.49,chest,.132],[.535,.089,.083]],duelist?skin:clothColor,body);
+  const sway=gait*Math.sin(phase-.65)*.025+slash*.047;
+  if(duelist){
+    shaped([[.095,.20,.143],[.18,.182,.14],[.26,.20,.164,.008,.03],
+      [.338,.234,.192,.03,.095],[.391,.225,.178,.033,.081],[.461,.207,.146,.02,.055]],
+      clothColor,body,(angle,ring,n)=>ring===n-1 ? -.057*Math.max(0,Math.sin(angle))**6 : 0,28);
+    // Flared riding skirt, cut high over the leading thigh.
+    shaped([[-.31,.284,.205,-.023],[-.19,.281,.196,-.017],[-.04,.249,.169],
+      [.095,.207,.145]],clothColor,body,(angle,ring)=>ring===0 ?
+      .12*Math.max(0,Math.cos(angle-.4))+.024*Math.cos(5*angle+phase)*gait:0,28);
+    for(const side of [-1,1]){
+      strip([[side*.167,.46,.126],[side*.173,.49,.068],[side*.149,.493,-.059],
+        [side*.18,.412,-.098]],.039,metal,body);
+      strip([[side*.114,.13,.117],[side*.122,.20,.127],[side*.172,.30,.162]],
+        .013,gold,body);
     }
-    strip([[0,.527,.078],[-.06,.506,.116],[-.067,.485,.148],[0,.457,.219],
-      [.067,.485,.148],[.06,.506,.116],[0,.527,.078]],.007,0xb79364,body);
-    sculpt(0,.455,.222,.016,.019,.008,0xcabc88,body);
+    for(let i=0;i<5;i++) sculpt(.015,.178+i*.026,.147+i*.011,.009,.009,.007,gold,body);
   } else {
-    shaped([[.101,.223,.156],[.158,.209,.156],[.232,.218,.159],[.315,.241,.174],
-      [.413,.263,.176],[.487,.247,.157],[.525,.132,.115]],rust,body,undefined,20);
-    shaped([[.48,.134,.12],[.507,.133,.12],[.548,.096,.092]],0x435655,body,undefined,14);
-    strip([[.007,.142,.157],[.007,.288,.176],[.003,.419,.178],[-.027,.493,.152]],
-      .016,0x4d382d,body);
-    for(let j=0;j<13;j++) torso(.013,.153+j*.023,.166+Math.sin(j/12*Math.PI)*.016,
-      .016,.007,.008,0x9c8b74);
-    torso(.008,.431,.188,.019,.028,.012,0xd4a879);
-    for (const side of [-1,1]) {
-      strip([[side*.13,.19,.127],[side*.147,.24,.148],[side*.157,.293,.143]],
-        .015,0x73402c,body);
-      strip([[side*.077,.398,.169],[side*.164,.388,.148],[side*.219,.411,.102]],
-        .025,0xba805a,body);
+    // A fluted cuirass above a long divided heraldic tabard.
+    shaped([[.128,.208,.153],[.195,.221,.162],[.278,.257,.174,.008],
+      [.377,.28,.195,.015],[.45,.265,.182],[.486,.223,.149]],metal,body);
+    for(const side of [-1,1]){
+      strip([[0,.176,.162],[side*.08,.266,.181],[side*.173,.374,.175],
+        [side*.208,.425,.13]],.017,0x808c90,body);
+      const panel=([x,y,z])=>body([x+side*.101+sway*Math.max(0,-y)*2,y,z]);
+      shaped([[-.412,.079,.023,.174],[-.36,.097,.027,.169],[-.14,.097,.026,.172],
+        [.102,.095,.023,.14]],clothColor,panel);
+      strip([[-.063,-.37,.19],[0,-.398,.202],[.064,-.37,.19]],.014,gold,panel);
     }
-    torso(-.113,.338,.159,.081,.033,.024,0xa99571);
-    torso(-.106,.338,.174,.041,.012,.009,0x504838);
+    sculpt(0,.37,.206,.041,.064,.014,0x415b6a,body);
+    strip([[0,.409,.221],[.022,.372,.226],[0,.341,.224],[-.022,.372,.226],[0,.409,.221]],.009,gold,body);
   }
-  shaped([[.105,.246,.166],[.117,.249,.17],[.155,.24,.169]],0x594735,body,undefined,20);
-  torso(0,.133,.176,.078,.044,.021,0x9f8160);
-  torso(0,.132,.188,.044,.026,.012,0x423728);
-  for(const side of [-1,1]) {
-    torso(side*.181,.122,.126,.026,.049,.021,0x706956);
-    strip([[side*.145,.158,-.125],[side*.212,.284,-.134],
-      [side*.22,.432,-.096],[side*.18,.492,-.025],[side*.16,.478,.098]],
-      .033,0x574c3b,body);
+  for(const side of [-1,1]){
+    strip([[side*.167,.46,-.102],[side*.12,.391,-.145],[side*.061,.31,-.168],
+      [0,.252,-.165]],duelist?.014:.032,duelist?gold:0x747f83,body);
   }
-  const pack=([x,y,z])=>body([x,y+.328,z-.187]);
-  shaped([[-.163,.095,.078,-.06],[-.143,.163,.097,-.069],
-    [-.089,.177,.103,-.065],[.111,.161,.099,-.062],[.15,.137,.074,-.051],
-    [.169,.088,.031,-.044]],female ? 0x4c655a : 0x665c45,pack,undefined,16);
-  sculpt(0,-.032,-.153,.123,.106,.028,0x786851,pack);
-  strip([[-.097,.035,-.162],[-.064,.05,-.18],[.071,.05,-.176],[.105,.023,-.15]],
-    .015,0x514839,pack);
-  for(const side of [-1,1]) {
-    strip([[side*.096,.127,-.12],[side*.094,.065,-.169],[side*.093,-.047,-.175],
-      [side*.084,-.133,-.141]],.026,0x403c30,pack);
-    box(side*.094,-.027,-.184,.033,.023,.013,0xa18559,pack);
-  }
-  for (const side of [-1,1]) {
-    const armed = side === 1;
-    const x = side*(female ? .247 : .272);
-    const armSwing = -step*side*pace*(armed ? .6 : 1);
-    const shoulder = [x, hip+.435, .006];
-    sculpt(side*(female ? .219 : .232),.441,.0,female ? .086 : .102,.076,.113,
-      female ? skin : rust,body);
-    const elbow = [x+side*(.028 + lift*.1), hip+.235+lift*.19, armSwing*.27 - .043];
-    const hand = [elbow[0]+side*lift*.04, hip+.045+lift*.28+(pace===1 ? .072 : 0), armSwing*.31+.11+lift*.14];
-    let bladeDirection = [.09,.86,.26];
-    if (attack && armed) {
-      const sweep = (1.87*wind-3.31*cut)*(1-recover);
-      const reach = strike*.49;
-      elbow[0] = x+(Math.sin(sweep)*.24+.045)*strike;
-      elbow[1] += strike*.10;
-      elbow[2] += Math.cos(sweep)*strike*.21;
-      hand[0] = x+Math.sin(sweep)*reach;
-      hand[1] += strike*(.36-.14*cut);
-      hand[2] += Math.cos(sweep)*reach;
-      bladeDirection = [Math.sin(sweep)*strike, .88-.81*strike, .26+Math.cos(sweep)*strike];
-    }
-    segment(spin(shoulder),spin(elbow),female ? .135 : .18,.19,female ? skin : rust,(len,local) => {
-      const sleeve=female ? .075 : .091;
-      shaped([[-len*.47,sleeve*.83,.081],[-len*.42,sleeve,.099],
-        [-len*.19,sleeve*1.03,.102],[.01,sleeve*.78,.076],[.032,sleeve*.55,.05]],
-        female ? 0x578c83 : 0xb46c43,local,undefined,14);
-      strip([[-sleeve*.62,-len*.39,.067],[0,-len*.42,.102],[sleeve*.62,-len*.39,.067]],
-        .012,brown,local);
-      sculpt(0,-len*.14,.094,.043,.023,.013,amber,local);
+  shaped([[.075,.23,.162],[.089,.234,.166],[.131,.222,.153]],0x4d3832,body);
+  box(0,.106,.166,.074,.042,.022,gold,body);
+  shaped([[.473,.095,.086],[.57,.074,.069],[.601,.078,.074]],skin,body);
+  for(const side of [-1,1]){
+    const armed=side===1;
+    const shoulder=[side*(chest+.009),.429,0];
+    const lift=armed?reach:reach*.41;
+    const elbow=[shoulder[0]+side*(.056+.043*lift),.235+.135*lift+jump*.056,
+      -.04-side*Math.sin(phase)*gait*.15+.09*lift];
+    const hand=[shoulder[0]+side*(.021+.11*lift)+slash*(armed?.21:0),
+      .075+.27*lift+jump*.19,.095-side*Math.sin(phase)*gait*.178+lift*.36];
+    segment(body(shoulder),body(elbow),duelist?.125:.167,.167,duelist?skin:clothColor);
+    sculpt(shoulder[0],.429,0,duelist?.086:.123,duelist?.082:.112,duelist?.089:.144,
+      duelist?clothColor:metal,body);
+    if(!duelist) for(let j=0;j<2;j++) sculpt(shoulder[0]+side*.023,.408-j*.035,0,.108-j*.006,.031,.13,0x8e999c,body);
+    segment(body(elbow),body(hand),.13,.144,dark,(len,local)=>{
+      sculpt(0,-len*.51,.06,.062,.086,.027,metal,local);
+      box(0,-len*.81,0,.117,.031,.13,0x785943,local);
     });
-    segment(spin(elbow),spin(hand),.137,.15,female ? skin : rust,(len,local) => {
-      shaped([[-len-.035,.046,.043,.012],[-len-.015,.067,.066,.009],
-        [-len+.045,.069,.071,.004],[-len+.092,.056,.059]],strap,local,undefined,12);
-      shaped([[-len+.018,.068,.074],[-len+.039,.073,.08],
-        [-len+.074,.071,.081],[-len+.087,.067,.073]],brown,local,undefined,12);
-      sculpt(.023,-len+.057,.077,.025,.016,.008,0xa88459,local);
-      for(let i=0;i<3;i++) sculpt(-.037+i*.033,-len-.003,.064,.012,.018,.009,0x58564c,local);
-    });
-    if (armed) sword(spin(hand),spin(bladeDirection));
-  }
-  // Tailored panels follow the shoulder or belt and drape freely below it.
-  function cloth(rows, palette, transform, border) {
-    const points=[], surfaces=[];
-    const columns=8;
-    for(let row=0;row<rows.length;row++) {
-      const [left,right,ripple]=rows[row];
-      for(let j=0;j<=columns;j++) {
-        const t=j/columns;
-        const wave=Math.sin(t*Math.PI*3.5+.4);
-        points.push(transform(left.map((v,k)=>v+(right[k]-v)*t+
-          (k===2 ? ripple*wave : k===1 ? -.014*Math.sin(t*Math.PI) : 0))));
-      }
-    }
-    for(let row=0;row<rows.length-1;row++) {
-      for(let j=0;j<columns;j++){
-        const i=row*(columns+1)+j, next=i+columns+1;
-        for(const indices of [[i,i+1,next+1,next],[next,next+1,i+1,i]]) {
-          surfaces.push({indices,light:.88+.15*Math.cos((j+.5)*1.4)+row*.018});
-        }
-      }
-    }
-    boxes.push({points,surfaces,color:palette});
-    const hem=points.slice(-columns-1);
-    strip(hem,.013,border,p=>p);
-  }
-  const drift=Math.sin(phase-.6)*(.014+.042*pace)+strike*.055;
-  if(female) {
-    // A short indigo shoulder cape with a split gold-trimmed hem.
-    cloth([
-      [[-.045,.535,-.087],[-.137,.515,.098],.006],
-      [[-.138,.475,-.188],[-.291,.444,.105],.013],
-      [[-.149,.373,-.276],[-.337,.332,.112],.022],
-      [[-.108+drift,.078,-.331-pace*.08],[-.354+drift,.19,.098],.03]
-    ],0x475476,body,0xd7af68);
-    sculpt(-.205,.475,.106,.034,.035,.017,0xc9a463,body);
-    sculpt(-.205,.478,.12,.017,.02,.01,0x4f8e84,body);
-    for(const side of [-1,1]) {
-      strip([[side*.20,.149,.09],[side*.166,.115,.149],[side*.085,.086,.165],
-        [0,.066,.17]],.012,0x977c50,body);
-    }
-    cloth([[[.085,.121,.172],[.222,.126,.091],.004],
-      [[.111,.015,.167],[.238,.022,.09],.009],
-      [[.13+drift,-.118,.171],[.214+drift,-.08,.105],.014]],
-      0x36555a,body,0xc0a16c);
-  } else {
-    shaped([[.491,.125,.112],[.514,.139,.129],[.537,.117,.11],[.555,.095,.087]],
-      0x874036,body,undefined,18);
-    cloth([[[.05,.521,.109],[.132,.495,.049],.003],
-      [[.097,.466,.165],[.169,.45,.124],.008],
-      [[.123,.392,.165],[.181,.403,.135],.012],
-      [[.108+drift,.322,.184],[.173+drift,.352,.155],.009]],
-      0x934a39,body,0xd19763);
-    strip([[.184,.473,.106],[.134,.411,.167],[.055,.334,.185],
-      [-.041,.258,.17],[-.163,.153,.128]],.041,0x514135,body);
-    torso(.055,.334,.202,.048,.034,.012,0xbc9967);
-    for(const side of [-1,1]) {
-      cloth([[[side*.045,.124,-.17],[side*.229,.121,-.063],.006],
-        [[side*.041,.014,-.17],[side*.244,.015,-.074],.012],
-        [[side*.056+drift,-.14,-.186-pace*.09],[side*.264+drift,-.095,-.079],.017]],
-        0x845538,body,0xb78961);
+    sculpt(...hand,.061,.071,.061,0x483a39,body);
+    if(armed){
+      const grip=body(hand);
+      const dir=[.12+slash*1.13,.91-.88*reach,.22+.82*reach];
+      const local=basis(grip,dir);
+      shaped([[-.128,.027,.024],[-.103,.04,.031],[.082,.031,.027]],0x584032,local);
+      sculpt(0,-.135,0,.045,.039,.037,metal,local);
+      strip([[-.139,.062,0],[-.085,.102,0],[.083,.102,0],[.139,.062,0]],.035,gold,local);
+      if(duelist) strip([[.127,.074,0],[.135,-.012,.025],[.094,-.107,.018],[.021,-.131,0]],.017,metal,local);
+      const half=duelist?.031:.06;
+      shaped([[.1,half,.018],[.187,half*1.05,.023],[.714,half*.59,.012],[.81,.001,.001]],
+        0xbacecf,local,undefined,4);
     }
   }
-  const headScale=female ? .92 : 1;
-  const neckTurn=-bodyYaw*.49+step*pace*.025;
-  const head=([x,y,z])=>body([(x*Math.cos(neckTurn)+z*Math.sin(neckTurn))*headScale,
-    .522+y*headScale,(z*Math.cos(neckTurn)-x*Math.sin(neckTurn))*headScale+.004]);
-  shaped([[.004,.071,.072],[.06,.074,.072],[.098,.077,.075,.004]],skin,head,undefined,16);
-  const jaw=female ? .092 : .108;
-  shaped([[.052,.045,.067,.021],[.065,.073,.082,.017],[.095,jaw,.093,.012],
-    [.14,.124,.104,.011],[.187,.123,.106,.001],[.219,.121,.103,.002],
-    [.263,.114,.096,-.006],[.295,.079,.07,-.008],[.314,.012,.016,-.011]],
+  const head=([x,y,z])=>body([x,.536+y,z+.012]);
+  shaped([[.013,.044,.054,.024],[.043,duelist?.072:.091,.077,.022],[.093,.111,.095,.012],
+    [.165,.12,.105],[.225,.115,.104,-.007],[.27,.086,.079,-.014],[.289,.026,.031,-.018]],
     skin,head,undefined,24);
-  const hair=female ? 0x543124 : 0x392e28;
-  const locks=female ? 0x85543b : 0x604735;
-  const hairline=(angle,ring)=>Math.sin(angle)*(ring===0 ? .085 : ring===1 ? .039 : 0);
-  shaped([[.132,.118,.105,-.02],[.186,.133,.111,-.016],[.247,.132,.111,-.007],
-    [.285,.118,.098,-.007],[.318,.083,.069,-.014],[.336,.029,.031,-.021],[.339,.002,.002,-.021]],
-    hair,head,hairline,24);
-  for(let i=0;i<8;i++){
-    const x=-.101+i*.024;
-    const ridge=Math.sqrt(1-(x/.139)**2);
-    strip([[x-.009,.218+.025*ridge,.090*ridge],[x,.272+.028*ridge,.081*ridge],
-      [x+.015,.293+.038*ridge,.035],[x+.018,.293+.036*ridge,-.031],
-      [x+.012,.263+.036*ridge,-.067]],.007,i%3===0 ? locks : hair,head);
+  for(const side of [-1,1]){
+    sculpt(side*.115,.137,0,.02,.027,.017,skin,head);
+    sculpt(side*.052,.146,.098,.029,.009,.009,0xd3c0ac,head);
+    sculpt(side*.052,.146,.107,.008,.009,.004,0x393932,head);
+    strip([[side*.021,.165,.105],[side*.053,.174,.103],[side*.083,.168,.083]],.012,
+      duelist?hair:0x5a4941,head);
   }
-  if(female) {
-    // Swept fringe and loose curls frame the temples.
-    for(let i=0;i<5;i++) {
-      const t=i/4;
-      strip([[-.075+t*.025,.293+t*.012,.07],[.019+t*.038,.274+t*.012,.103],
-        [.077+t*.032,.24+t*.016,.09],[.103+t*.018,.217,.061]],.009,
-        i%2 ? 0x734633 : locks,head);
+  sculpt(0,.123,.104,.017,.032,.024,skin,head);
+  sculpt(0,.104,.12,.021,.011,.014,skin,head);
+  strip([[-.029,.073,.097],[0,.07,.111],[.03,.074,.097]],.009,duelist?0x994e55:0x60443c,head);
+  if(duelist){
+    // Dark wavy bob with a gold crescent comb above the left ear.
+    shaped([[.109,.123,.108,-.011],[.17,.131,.118,-.012],[.23,.13,.112,-.013],
+      [.276,.104,.09,-.017],[.307,.06,.053,-.017],[.317,.008,.009,-.018]],
+      hair,head,(a,ring)=>ring===0 ? Math.sin(a)*.087+.021*Math.sin(a*3):0,24);
+    for(let i=0;i<12;i++){
+      const a=i*TAU/12;
+      if(Math.sin(a)>.58) continue;
+      const x=.108*Math.cos(a),z=.096*Math.sin(a);
+      sculpt(x,.128,z-.01,.036,.079,.033,i%3===0?0x4c3440:hair,head);
+      sculpt(x+.009,.071,z-.003,.029,.044,.031,hair,head);
     }
-    strip([[-.109,.236,.059],[-.12,.212,.077],[-.122,.177,.072],
-      [-.111,.151,.087]],.014,hair,head);
-    sculpt(.081,.247,.084,.042,.051,.027,hair,head);
-    strip([[.061,.288,.085],[.091,.267,.098],[.115,.225,.077],[.122,.176,.056]],
-      .017,locks,head);
-    sculpt(0,.211,-.132,.057,.055,.033,0x634332,head);
-    const braid=([x,y,z])=>body([x,y,z]);
-    for(let i=0;i<11;i++) {
-      const t=i/10;
-      const x=.016+Math.sin(1.9*i+t*phase)*.021+t*.073;
-      const y=.724-t*.364;
-      const z=-.155-t*(.25+pace*.125+lift*.085);
-      sculpt(x,y,z,.065-t*.037,.044,.062-t*.041,i%3===0 ? locks : hair,braid);
-    }
-    sculpt(.101,.361,-.405-pace*.125-lift*.085,.025,.021,.028,0xb29260,braid);
+    strip([[-.119,.155,.035],[-.124,.197,.028],[-.112,.222,.014]],.011,gold,head);
+    sculpt(-.126,.122,.012,.013,.024,.012,0xd5ab59,head);
   } else {
-    // Tinted goggles ride on the forehead, leaving the eyes visible.
-    for (const side of [-1,1]) {
-      sculpt(side*.065,.249,.102,.047,.028,.019,0x453b33,head);
-      sculpt(side*.065,.251,.118,.036,.021,.011,0x518179,head);
-      strip([[side*.047,.256,.129],[side*.071,.262,.127]],.007,0xa3bfab,head);
-      strip([[side*.103,.248,.093],[side*.123,.239,.052],[side*.132,.225,-.023],
-        [side*.116,.214,-.074]],.019,0x4c3b30,head);
-    }
-    strip([[-.022,.248,.116],[.022,.248,.116]],.012,0x8d7355,head);
-  }
-  for (const side of [-1,1]) {
-    sculpt(side*.117,.154,-.005,.021,.032,.02,skin,head);
-    sculpt(side*.14,.153,.009,.011,.021,.011,0x814f41,head);
-    sculpt(side*.078,.146,.085,.032,.024,.016,female ? 0xc48a70 : 0xaf775b,head);
-    strip([[side*.022,.194,.105],[side*.048,.199,.105],[side*.075,.195,.097],
-      [side*.092,.19,.085]],.011,female ? 0x674232 : 0x543f34,head);
-    sculpt(side*.05,.178,.098,.034,.013,.016,0x745144,head);
-    sculpt(side*.05,.178,.108,.025,.008,.011,0xd3bfaa,head);
-    sculpt(side*.05,.178,.118,.009,.009,.005,female ? 0x4e6d5b : 0x534d40,head);
-    sculpt(side*.049,.178,.122,.005,.006,.003,0x262521,head);
-    sculpt(side*.047,.181,.124,.0036,.0028,.0024,0xe3d2b9,head);
-    if(female) sculpt(side*.134,.122,.007,.012,.016,.013,0xa98a5b,head);
-    else {
-      strip([[side*.105,.135,.066],[side*.105,.111,.066],[side*.079,.086,.081],
-        [side*.047,.076,.09],[side*.024,.075,.095]],.013,0x614838,head);
-      sculpt(side*.023,.123,.113,.011,.007,.005,0x705143,head);
-    }
-  }
-  sculpt(0,.156,.102,.019,.036,.024,skin,head);
-  sculpt(0,.133,.118,.026,.011,.022,female ? 0xc88c73 : 0xb58466,head);
-  strip([[-.032,.103,.104],[-.014,.105,.113],[0,.101,.116],[.017,.105,.111],
-    [.033,.104,.102]],.008,female ? 0x8d514d : 0x664238,head);
-  sculpt(0,.096,.108,.022,.007,.007,female ? 0xb47167 : 0xa26858,head);
-  sculpt(0,.078,.098,.034,.011,.012,0xb98569,head);
-  if (!female) {
-    shaped([[.492,.124,.111],[.521,.122,.116],[.553,.098,.094]],0x4b615a,body,undefined,16);
-    strip([[-.075,.52,.102],[.037,.517,.118],[.09,.539,.064]],
-      .015,0x7b8d77,body);
+    shaped([[.012,.046,.069,.021],[.033,.081,.087,.015],[.066,.099,.098,.009],[.092,.108,.094,.008]],
+      hair,([x,y,z])=>head([x,y,z*.57+.049]),(a,ring,n)=>ring===n-1 ? -.021*Math.max(0,Math.sin(a))**4:0,20);
+    for(let i=-3;i<=3;i++) strip([[i*.018,.060,.094-Math.abs(i)*.005],
+      [i*.015,.025,.086-Math.abs(i)*.004]],.008,0x8b8982,head);
+    shaped([[.192,.119,.105,-.006],[.215,.118,.106,-.006],[.222,.115,.103,-.006]],
+      0x354956,head,undefined,22);
+    sculpt(0,.21,.103,.015,.02,.01,gold,head);
   }
   return boxes;
 }

@@ -1,6 +1,6 @@
 # Òrbita Pixel
 
-Una sala 3D de Dejoco Arts amb un personatge 2D pixel art i una càmera orbital. Tria l’explorador o l’exploradora amb el selector superior. Tots dos poden caminar, córrer, saltar i fer un tall amb l’espasa. Només hi ha un personatge a la sala alhora.
+Una sala 3D de Dejoco Arts amb un personatge 2D pixel art i una càmera orbital. Tria Dàmar, el sentinella, o Iria, la duelista amb el selector superior. Tots dos poden caminar, córrer, saltar i fer un tall amb l’espasa. Només hi ha un personatge a la sala alhora.
 
 ## Controls
 
