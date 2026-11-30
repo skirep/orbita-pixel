@@ -366,6 +366,25 @@ function sprite(actor, action, frame, angle) {
 
 const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,landingClock:0,strideClock:0,attackClock:attackDuration,actor:'explorador'};
 const camera = {x:0,y:0,z:0,theta:.63,distance:5.2,zoom:5.2,focal:1};
+const duelButton = document.querySelector('#duel');
+const duelPanel = document.querySelector('#duelPanel');
+const duelStatus = document.querySelector('#duelStatus');
+const playerHealth = document.querySelector('#playerHealth');
+const knightHealth = document.querySelector('#knightHealth');
+const arena = castle.zoneAt(player.x,player.z);
+const duel = createAshKnight({arena, player, walkable:castle.walkable,
+  onFightChange({phase, health, vitality, active}) {
+    duelPanel.hidden = !active;
+    playerHealth.value = vitality;
+    knightHealth.value = health;
+    const message = {
+      windup:'Prepara una estocada!',
+      defeated:'Has derrotat el Cavaller de Cendra.',
+      lost:'El Cavaller de Cendra t’ha derrotat.'
+    }[phase] ?? '';
+    if (duelStatus.textContent !== message) duelStatus.textContent = message;
+  }
+});
 let sinCam, cosCam, centerX, centerY;
 
 
@@ -414,17 +433,17 @@ function drawRoom() {
   for(const s of fallbackSurfaces)if(s.depth>-12)polygon(s.points,s.color);
 }
 
-function drawShadow() {
-  const ground = view([player.x,0,player.z]);
+function drawShadow(actor) {
+  const ground = view([actor.x,0,actor.z]);
   if (ground[2]<near) return;
   const [x,y] = project(ground);
   const unit = camera.focal/ground[2];
-  const spread = 1+player.y*.13;
+  const spread = 1+actor.y*.13;
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(unit*.42*spread,unit*.11*spread);
   const gradient=ctx.createRadialGradient(0,0,.15,0,0,1.35);
-  gradient.addColorStop(0,`rgba(13,22,26,${.62-player.y*.16})`);
+  gradient.addColorStop(0,`rgba(13,22,26,${.62-actor.y*.16})`);
   gradient.addColorStop(1,'rgba(13,22,26,0)');
   ctx.fillStyle=gradient;
   ctx.fillRect(-1.4,-1.4,2.8,2.8);
@@ -432,7 +451,7 @@ function drawShadow() {
 }
 
 function drawPlayer() {
-  drawShadow();
+  drawShadow(player);
   const position = view([player.x,player.y,player.z]);
   const [x,y] = project(position);
   const pixels = camera.focal/position[2]/spriteScale;
@@ -462,6 +481,65 @@ function drawPlayer() {
   ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-spriteFoot*pixels),
     Math.round(image.width*pixels),Math.round(spriteHeight*pixels));
   setTelemetry(names[state],angle);
+}
+
+function drawKnight(position) {
+  const knight = duel.knight;
+  const pose = duel.sample(Math.atan2(camera.x-knight.x,camera.z-knight.z));
+  if (!pose) return;
+  drawShadow(knight);
+  const [x,y] = project(position);
+  const unit = camera.focal/position[2];
+  const scale = unit/pose.pixelsPerUnit;
+  const [left,top] = pose.offset;
+  const [,,w,h] = pose.rect;
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y-pose.bob*unit));
+  ctx.rotate(pose.tilt);
+  ctx.imageSmoothingEnabled=false;
+  if (pose.flash) ctx.filter='brightness(1.7)';
+  ctx.drawImage(pose.image,...pose.rect,left*scale,top*scale,w*scale,h*scale);
+  ctx.restore();
+  if (pose.alert) {
+    ctx.fillStyle='#ffba76';
+    ctx.beginPath();
+    ctx.moveTo(x,y-2.27*unit);
+    ctx.lineTo(x+5,y-2.37*unit);
+    ctx.lineTo(x,y-2.47*unit);
+    ctx.lineTo(x-5,y-2.37*unit);
+    ctx.fill();
+  }
+}
+
+function drawActors() {
+  const knight = duel.knight;
+  const position = view([knight.x,0,knight.z]);
+  const showKnight = position[2] >= near && duel.visibleFrom(camera.x,camera.z);
+  const knightInFront = position[2] < view([player.x,0,player.z])[2];
+  if (showKnight && !knightInFront) drawKnight(position);
+  drawPlayer();
+  if (showKnight && knightInFront) drawKnight(position);
+
+  const impact = duel.impact;
+  if (!impact || !duel.visibleFrom(camera.x,camera.z)) return;
+  const point = view([impact.x,impact.y,impact.z]);
+  if (point[2] < near) return;
+  const [x,y] = project(point);
+  const unit = camera.focal/point[2];
+  ctx.save();
+  ctx.globalAlpha = 1-impact.time/.32;
+  ctx.strokeStyle = impact.color;
+  ctx.lineWidth = Math.max(1,unit*.016);
+  ctx.beginPath();
+  for (let i=0;i<9;i++) {
+    const angle = i*TAU/9 + .2;
+    const inner = unit*(.045+impact.time*.88);
+    const outer = inner + unit*(.07+i%3*.033);
+    ctx.moveTo(x+Math.cos(angle)*inner,y+Math.sin(angle)*inner);
+    ctx.lineTo(x+Math.cos(angle)*outer,y+Math.sin(angle)*outer);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 function sampleIriaPreview(cameraAngle) {
@@ -596,6 +674,24 @@ function resetInput() {
   jumpRequested=attackRequested=false;
   drag=null;
 }
+duel.ready.then(()=>{
+  duelButton.disabled=false;
+}).catch(()=>{
+  duelButton.textContent='Duel no disponible';
+});
+duelButton.addEventListener('click',()=>{
+  resetInput();
+  Object.assign(player,{
+    x:arena.x,z:arena.z,y:0,vx:0,vy:0,vz:0,
+    facing:Math.PI,state:'idle',clock:0,jumpClock:0,landingClock:0,
+    strideClock:0,attackClock:attackDuration
+  });
+  activeWarrior()?.reset();
+  camera.theta=.30;
+  duel.reset(true);
+  duelButton.textContent='Reinicia el duel';
+  canvas.focus({preventScroll:true});
+});
 addEventListener('blur',resetInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden) resetInput();});
 addEventListener('keydown',event=>{
@@ -664,6 +760,9 @@ function simulate(dt) {
   const run=runPointer!==null || down('ShiftLeft','ShiftRight') || Math.hypot(movement.input.x,movement.input.y)>.87;
   const packedWarrior=activeWarrior();
   if(attackRequested) {
+    if (player.y===0 && (packedWarrior ? !packedWarrior.attacking : player.attackClock>=attackDuration)) {
+      player.facing=duel.playerAim();
+    }
     if(packedWarrior) packedWarrior.attack(warriorCombo.value);
     else if(player.attackClock>=attackDuration) player.attackClock=0;
   }
@@ -679,8 +778,8 @@ function simulate(dt) {
   player.vx=approach(player.vx,dx*speed,momentum,dt);
   player.vz=approach(player.vz,dz*speed,momentum,dt);
   const nextX=player.x+player.vx*dt,nextZ=player.z+player.vz*dt;
-  if(castle.walkable(nextX,player.z,1.4))player.x=nextX;
-  if(castle.walkable(player.x,nextZ,1.4))player.z=nextZ;
+  if(castle.walkable(nextX,player.z,1.4) && !duel.blocks(nextX,player.z))player.x=nextX;
+  if(castle.walkable(player.x,nextZ,1.4) && !duel.blocks(player.x,nextZ))player.z=nextZ;
   if(player.x!==nextX) player.vx=0;
   if(player.z!==nextZ) player.vz=0;
   if (speed && (!striking || strikeTime<.15)) {
@@ -713,6 +812,7 @@ function simulate(dt) {
   const velocity=Math.hypot(player.vx,player.vz);
   const movementState=player.y>0 ? 'jump' : velocity>3.15 ? 'run' : velocity>.14 ? 'walk' : 'idle';
   const state=striking ? 'attack' : movementState;
+  duel.tick(dt,striking ? strikeTime : null);
   packedWarrior?.tick(dt,movementState,player.jumpClock/(2*6.1/16.7));
   if (state!==player.state) {
     player.clock=0;
@@ -733,7 +833,7 @@ function loop(now) {
     simulate(dt);
     placeCamera();
     drawRoom();
-    drawPlayer();
+    drawActors();
   }
   requestAnimationFrame(loop);
 }

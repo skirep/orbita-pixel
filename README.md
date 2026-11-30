@@ -1,6 +1,8 @@
 # Òrbita Pixel
 
-Un castell medieval de quatre sales de Dejoco Arts amb un personatge 2D pixel art i una càmera orbital. Tria Dàmar, el sentinella, o Iria, la duelista amb el selector superior. Tots dos poden caminar, córrer, saltar i fer un tall amb l’espasa. Només hi ha un personatge a la sala alhora.
+Un castell medieval de quatre sales de Dejoco Arts amb sprites 2D pixel art i una càmera orbital. Tria Dàmar, el sentinella, o Iria, la duelista amb el selector superior. Tots dos poden caminar, córrer, saltar i fer un tall amb l’espasa.
+
+Prem **Duel** per enfrontar-te al Cavaller de Cendra a la sala dels penons. El cavaller s’acosta, avisa abans de l’estocada i queda exposat mentre recupera la guàrdia. Pots esquivar-lo saltant o sortint de l’abast. El duel es pot reiniciar amb el mateix botó.
 
 ## Controls
 
@@ -14,6 +16,8 @@ Un castell medieval de quatre sales de Dejoco Arts amb un personatge 2D pixel ar
 | Apropar o allunyar | Joystick dret en vertical | Roda del ratolí |
 
 ## Sprites
+
+El Cavaller de Cendra té 24 sprites propis, amb guàrdia, passa i estocada des de vuit direccions. El joc combina aquestes poses amb moviment, anticipació i efectes d’impacte.
 
 Cada fotograma es renderitza a 264 × 384 píxels. Els fotogrames d’atac tenen un llenç de 480 × 384 per encabir el recorregut de l’espasa i mantenen la mateixa escala que la resta. Cada fotograma té 360 vistes, amb 0° al davant i 180° al darrere.
 
