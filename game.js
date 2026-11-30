@@ -364,7 +364,7 @@ function sprite(actor, action, frame, angle) {
   return surface;
 }
 
-const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,attackClock:attackDuration,actor:'explorador'};
+const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,landingClock:0,strideClock:0,attackClock:attackDuration,actor:'explorador'};
 const camera = {x:0,y:0,z:0,theta:.63,distance:5.2,zoom:5.2,focal:1};
 let sinCam, cosCam, centerX, centerY;
 
@@ -438,8 +438,7 @@ function drawPlayer() {
   const pixels = camera.focal/position[2]/spriteScale;
   const cameraAngle = turn(camera.theta-player.facing)/RAD;
   const angle = Math.round(cameraAngle)%360;
-  const idlePreview=player.actor==='exploradora' && player.state==='idle' ? warriorIdle : undefined;
-  const pose = activeWarrior()?.sample(cameraAngle) ?? idlePreview?.sample(cameraAngle,player.clock);
+  const pose = activeWarrior()?.sample(cameraAngle) ?? sampleIriaPreview(cameraAngle);
   if (pose) {
     const [left,top] = pose.offset;
     const [, , w,h] = pose.rect;
@@ -463,6 +462,20 @@ function drawPlayer() {
   ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-spriteFoot*pixels),
     Math.round(image.width*pixels),Math.round(spriteHeight*pixels));
   setTelemetry(names[state],angle);
+}
+
+function sampleIriaPreview(cameraAngle) {
+  if (player.actor!=='exploradora') return null;
+  const landing=player.landingClock>0 && (player.state==='idle' || player.state==='walk' || player.state==='run');
+  const action=landing ? 'jump' : player.state;
+  const clip=warriorPreviews.get(action);
+  if (!clip) return null;
+  const timeMs = landing ? clip.airborneDuration
+    : action==='attack' ? player.attackClock/attackDuration*clip.duration
+    : action==='jump' ? Math.min(player.jumpClock/.73,.999)*clip.airborneDuration
+    : action==='walk' || action==='run' ? player.strideClock*1000
+    : player.clock*1000;
+  return clip.sample(cameraAngle,timeMs);
 }
 
 function setTelemetry(action,angle) {
@@ -535,7 +548,8 @@ const character=document.querySelector('#character');
 let jumpRequested=false, attackRequested=false, runPointer=null, drag=null;
 const warriorQuality=document.querySelector('#warriorQuality');
 const warriorCombo=document.querySelector('#warriorCombo');
-let warrior, warriorRequest, warriorIdle, warriorIdleRequest;
+let warrior, warriorRequest, previewRequested=false;
+const warriorPreviews=new Map();
 const activeWarrior=()=>player.actor==='exploradora' ? warrior : undefined;
 function updateWarriorControls() {
   warriorQuality.hidden=warriorCombo.hidden=!activeWarrior();
@@ -544,13 +558,19 @@ function selectCharacter() {
   if (!Object.hasOwn(actors,character.value)) return;
   player.actor=character.value;
   activeWarrior()?.reset();
-  if (player.actor==='exploradora') warriorIdle?.reset();
+  if (player.actor==='exploradora') {
+    for (const clip of warriorPreviews.values()) clip.reset();
+  }
   updateWarriorControls();
   if (player.actor!=='exploradora' || location.protocol==='file:') return;
-  if (!warriorIdleRequest) {
-    warriorIdleRequest=WarriorSprites.loadIdle(new URL('./female-warrior/preview/',document.baseURI))
-      .then(idle=>{warriorIdle=idle;})
-      .catch(()=>{ /* The procedural sprite covers unavailable assets. */ });
+  if (!previewRequested) {
+    previewRequested=true;
+    const root=new URL('./female-warrior/preview/',document.baseURI);
+    for (const action of Object.keys(frameCounts)) {
+      WarriorSprites.loadPreview(root,action)
+        .then(clip=>warriorPreviews.set(action,clip))
+        .catch(()=>{ /* The procedural sprite covers unavailable animation clips. */ });
+    }
   }
   if (!warriorRequest) {
     warriorRequest=WarriorSprites.load(new URL('./female-warrior/runtime/',document.baseURI))
@@ -680,17 +700,27 @@ function simulate(dt) {
     player.jumpClock=0;
   }
   jumpRequested=false;
+  player.landingClock=Math.max(0,player.landingClock-dt);
   if (player.y>0 || player.vy>0) {
     player.y=Math.max(0,player.y+player.vy*dt-8.35*dt*dt);
     player.vy-=16.7*dt;
     player.jumpClock+=dt;
-    if (player.y===0) player.vy=0;
+    if (player.y===0) {
+      player.vy=0;
+      player.landingClock=.12;
+    }
   }
   const velocity=Math.hypot(player.vx,player.vz);
   const movementState=player.y>0 ? 'jump' : velocity>3.15 ? 'run' : velocity>.14 ? 'walk' : 'idle';
   const state=striking ? 'attack' : movementState;
   packedWarrior?.tick(dt,movementState,player.jumpClock/(2*6.1/16.7));
-  if (state!==player.state) player.clock=0;
+  if (state!==player.state) {
+    player.clock=0;
+    player.strideClock=0;
+  }
+  if (state==='walk' || state==='run') {
+    player.strideClock+=dt*velocity/(state==='run' ? 6.2 : 2.75);
+  }
   player.state=state;
   player.clock+=dt;
 }

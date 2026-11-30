@@ -85,33 +85,35 @@ const WarriorSprites = (() => {
     return new Player(root, compile(layout, character, animations));
   }
 
-  async function loadIdle(root) {
-    const response = await fetch(new URL('idle.json', root));
-    if (!response.ok) throw new Error('Missing Iria idle frames');
-    const {durationsMs, views} = await response.json();
+  async function loadPreview(root, action) {
+    const response = await fetch(new URL(`${action}.json`, root));
+    if (!response.ok) throw new Error(`Missing Iria frames: ${action}`);
+    const {durationsMs, views, height = 1.74} = await response.json();
     const image = new Image();
-    image.src = new URL('idle.webp', root).href;
+    image.src = new URL(`${action}.webp`, root).href;
     await image.decode();
     let duration = 0;
     const ends = durationsMs.map(time => duration += time);
-    const idleHeight = 1.74; // Match Iria's projected height when movement uses the original rig.
     // Anatomical right angles run in the opposite direction to the game camera.
     const distance = (angle, view) => Math.abs(normalize(angle - view.angle + 180) - 180);
     let direction;
     return {
-      sample(cameraAngle, seconds) {
+      duration,
+      airborneDuration: ends.at(-2),
+      sample(cameraAngle, timeMs) {
         const angle = normalize(-cameraAngle);
         const nearest = views.reduce((best, view) =>
           distance(angle, view) < distance(angle, best) ? view : best);
         if (!direction || distance(angle, direction) > distance(angle, nearest) + 5) {
           direction = nearest;
         }
-        const index = ends.findIndex(end => seconds * 1000 % duration < end);
+        const time = looping.has(action) ? timeMs % duration : timeMs;
+        const index = time >= duration ? ends.length - 1 : ends.findIndex(end => time < end);
         const frame = direction.frames[index];
         return {
           image, rect: frame.rect, offset: frame.offset,
-          pixelsPerUnit: direction.height / idleHeight,
-          action: 'idle', angle: direction.angle
+          pixelsPerUnit: direction.height / height,
+          action, angle: direction.angle
         };
       },
       reset() { direction = undefined; }
@@ -313,5 +315,5 @@ const WarriorSprites = (() => {
     }
   }
 
-  return {load, loadIdle, names};
+  return {load, loadPreview, names};
 })();

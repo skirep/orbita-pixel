@@ -29,6 +29,7 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
 .art-grid a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .art-grid img{display:block;width:100%;height:auto}
 .art-download{color:var(--accent);text-underline-offset:.2em}
+.art-downloads{display:flex;flex-wrap:wrap;gap:6px 12px;max-width:none}
 @media (pointer:coarse),(max-width:680px){.hint{display:none}}
 @media(max-width:520px){.hud{padding-inline:14px}.look{gap:8px}button{padding-inline:8px}.brand,.caption,#telemetry,button{font-size:10px}}
 @media(max-height:460px){.stick{--d:78px}.hud{padding-block:12px}.actions button{min-height:32px;padding-block:5px}}
@@ -83,6 +84,12 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
     <a class="art-download" href="./female-warrior/preview/Iria-repos-prova.zip" download>16 fotogrames frontals, posteriors i de perfil (ZIP)</a><br>
     <a class="art-download" href="./female-warrior/preview/Iria-repos-diagonals.zip" download>16 fotogrames diagonals (ZIP)</a>
   </p>
+  <p class="art-note art-downloads" aria-label="Fotogrames d’acció en ZIP">
+    <a class="art-download" href="./female-warrior/preview/Iria-walk.zip" download>Caminar (ZIP)</a>
+    <a class="art-download" href="./female-warrior/preview/Iria-run.zip" download>Córrer (ZIP)</a>
+    <a class="art-download" href="./female-warrior/preview/Iria-jump.zip" download>Saltar (ZIP)</a>
+    <a class="art-download" href="./female-warrior/preview/Iria-attack.zip" download>Espasada (ZIP)</a>
+  </p>
   <div class="art-grid">
     <figure>
       <figcaption>Prova de repòs · 4 fotogrames frontals</figcaption>
@@ -122,6 +129,6 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
   </div>
 </dialog>
 <script src="./castle.js?v=1" defer></script>
-<script src="./female-warrior/warrior-sprites.js?v=2" defer></script>
-<script src="./game.js?v=9" defer></script>
+<script src="./female-warrior/warrior-sprites.js?v=3" defer></script>
+<script src="./game.js?v=10" defer></script>
 </html>

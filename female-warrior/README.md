@@ -1,10 +1,12 @@
 # Iria · Sprites de la duelista
 
-La [referència visual principal](reference/iria-master.webp) fixa l'aspecte d'Iria per a la nova sèrie de sprites. Mostra el davant, el perfil dret, l'esquena i detalls de la cara, l'armadura i l'espasa. La partida amb Iria mostra 32 fotogrames de repòs en vuit direccions. Les animacions de moviment i atac encara són les originals.
+La [referència visual principal](reference/iria-master.webp) fixa l'aspecte d'Iria per a la nova sèrie de sprites. Mostra el davant, el perfil dret, l'esquena i detalls de la cara, l'armadura i l'espasa. La partida amb Iria mostra 32 fotogrames de repòs en vuit direccions. Les animacions noves de caminar, córrer, saltar i fer una espasada tenen 16 fotogrames cadascuna, quatre en cada direcció principal.
 
 L'[estudi de gir](reference/iria-turnaround-study.webp) conté 16 il·lustracions sobre fons transparent. Serveix per estudiar l'armadura, els cabells i l'espasa durant el gir. Algunes vistes són massa semblants entre elles i hi ha vores retallades, de manera que la làmina queda fora del conjunt de PNG de producció. Els estudis del [flanc dret](reference/iria-right-turnaround.webp) i del [flanc esquerre](reference/iria-left-turnaround.webp) desenvolupen els dos perfils i les seves vistes obliqües. Són referències de disseny amb angles aproximats. La mida i el gravat de les muscleres encara varien entre vistes.
 
 Els fitxers de repòs es poden descarregar en dos lots amb els PNG originals de 512 × 512 i les seves variants: [vistes principals](preview/Iria-repos-prova.zip) i [vistes diagonals](preview/Iria-repos-diagonals.zip). L’atles del joc retalla només l’espai transparent. El visor compensa les diferències d’alçada de l’art i alinea els peus mantenint el punt de suport al terra.
+
+Els fitxers d’acció es publiquen en quatre ZIP: [caminar](preview/Iria-walk.zip), [córrer](preview/Iria-run.zip), [saltar](preview/Iria-jump.zip) i [espasada](preview/Iria-attack.zip). Cada paquet inclou els PNG RGBA de 512, 256 i 128 píxels, un atles WebP sense pèrdua i les metadades de cada fotograma. La partida ajusta el ritme del pas a la velocitat i sincronitza la posa de salt amb l’ascens, el descens i l’aterratge.
 
 ## Fitxers mestres
 
