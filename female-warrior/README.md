@@ -2,7 +2,7 @@
 
 La [referència visual principal](reference/iria-master.webp) fixa l'aspecte d'Iria per a la nova sèrie de sprites. Mostra el davant, el perfil dret, l'esquena i detalls de la cara, l'armadura i l'espasa. El joc encara fa servir la seva animació existent.
 
-L'[estudi de gir](reference/iria-turnaround-study.webp) conté 16 il·lustracions sobre fons transparent. Serveix per estudiar l'armadura, els cabells i l'espasa durant el gir. Algunes vistes són massa semblants entre elles i hi ha vores retallades, de manera que la làmina queda fora del conjunt de PNG de producció. El [nou estudi del flanc dret](reference/iria-right-turnaround.webp) treballa per separat l'oblic frontal, el perfil i l'oblic posterior.
+L'[estudi de gir](reference/iria-turnaround-study.webp) conté 16 il·lustracions sobre fons transparent. Serveix per estudiar l'armadura, els cabells i l'espasa durant el gir. Algunes vistes són massa semblants entre elles i hi ha vores retallades, de manera que la làmina queda fora del conjunt de PNG de producció. Els estudis del [flanc dret](reference/iria-right-turnaround.webp) i del [flanc esquerre](reference/iria-left-turnaround.webp) desenvolupen els dos perfils i les seves vistes obliqües. Són referències de disseny amb angles aproximats. La mida i el gravat de les muscleres encara varien entre vistes.
 
 ## Fitxers mestres
 
