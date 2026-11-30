@@ -28,6 +28,7 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
 .art-grid a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#323036}
 .art-grid a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .art-grid img{display:block;width:100%;height:auto}
+.art-download{color:var(--accent);text-underline-offset:.2em}
 @media (pointer:coarse),(max-width:680px){.hint{display:none}}
 @media(max-width:520px){.hud{padding-inline:14px}.look{gap:8px}button{padding-inline:8px}.brand,.caption,#telemetry,button{font-size:10px}}
 @media(max-height:460px){.stick{--d:78px}.hud{padding-block:12px}.actions button{min-height:32px;padding-block:5px}}
@@ -78,7 +79,15 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
     <form method="dialog"><button autofocus>Tanca</button></form>
   </div>
   <p id="iriaArtNote" class="art-note">Làmines de referència del nou disseny. Toca una imatge per obrir-la a mida completa.</p>
+  <p class="art-note"><a class="art-download" href="./female-warrior/preview/Iria-repos-prova.zip" download>Descarrega els 16 fotogrames de prova (ZIP)</a></p>
   <div class="art-grid">
+    <figure>
+      <figcaption>Prova de repòs · 4 fotogrames frontals</figcaption>
+      <a href="./female-warrior/preview/iria-repos-frontal.webp" target="_blank" rel="noopener">
+        <img src="./female-warrior/preview/iria-repos-frontal.webp" width="2048" height="512" loading="lazy"
+          alt="Quatre fotogrames consecutius d’Iria en repòs, amb els ulls tancats al tercer">
+      </a>
+    </figure>
     <figure>
       <figcaption>Flanc dret</figcaption>
       <a href="./female-warrior/reference/iria-right-turnaround.webp" target="_blank" rel="noopener">
