@@ -22,7 +22,7 @@ const pitch = 0.22;
 const sinPitch = Math.sin(pitch);
 const cosPitch = Math.cos(pitch);
 const sprites = new Map();
-const room = {halfX: 17, halfZ: 14, height: 7.2};
+
 
 let width, height;
 function resize() {
@@ -367,7 +367,7 @@ function sprite(actor, action, frame, angle) {
 const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,attackClock:attackDuration,actor:'explorador'};
 const camera = {x:0,y:0,z:0,theta:.63,distance:5.2,zoom:5.2,focal:1};
 let sinCam, cosCam, centerX, centerY;
-const decor = [];
+
 
 function view([x,y,z]) {
   const dx = x-camera.x, dy = y-camera.y, dz = z-camera.z;
@@ -402,120 +402,16 @@ function polygon(points,color) {
   ctx.fill();
 }
 
-function line(first,last) {
-  let a = view(first), b = view(last);
-  if (a[2]<near && b[2]<near) return;
-  if (a[2]<near) a = intersect(a,b);
-  if (b[2]<near) b = intersect(b,a);
-  ctx.moveTo(...project(a));
-  ctx.lineTo(...project(b));
-}
-
-function tile(x1,z1,x2,z2,color,y=0) {
-  polygon([[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2]],color);
-}
-
-const walls = [
-  {start:[-room.halfX,-room.halfZ], along:[1,0], length:room.halfX*2},
-  {start:[room.halfX,-room.halfZ], along:[0,1], length:room.halfZ*2},
-  {start:[room.halfX,room.halfZ], along:[-1,0], length:room.halfX*2},
-  {start:[-room.halfX,room.halfZ], along:[0,-1], length:room.halfZ*2}
-];
-for (const wall of walls) {
-  const {start:[x,z], along:[dx,dz],length} = wall;
-  function panel(pairs,color) {
-    decor.push({points:pairs.map(([u,y]) => [x+u*dx,y,z+u*dz]),color});
-  }
-  function rect(left,bottom,right,top,color) {
-    panel([[left,bottom],[right,bottom],[right,top],[left,top]],color);
-  }
-  rect(0,0,length,room.height,'#565653');
-  rect(0,0,length,1.1,'#303a3d');
-  rect(0,1.08,length,1.23,'#1d292d');
-  rect(0,1.23,length,1.29,'#9b724e');
-  rect(0,5.68,length,room.height,'#30383a');
-  rect(0,5.55,length,5.71,'#252e31');
-  rect(0,5.48,length,5.54,'#a57d54');
-  rect(0,6.3,length,6.37,'#414a49');
-  const bays = Math.round(length/5);
-  const stride = length/bays;
-  for (let i=0;i<bays;i++) {
-    const left = i*stride, right = left+stride, mid=(left+right)/2;
-    rect(left+.13,1.5,right-.13,5.38,i%2 ? '#595450' : '#514e48');
-    rect(left+.16,1.5,right-.16,1.58,'#65635a');
-    rect(left+.05,0,left+.15,5.55,'#262f33');
-    rect(left+.15,0,left+.20,5.49,'#777168');
-    if (i%2===0) {
-      rect(left+.50,2.73,right-.50,4.91,'#2a393e');
-      rect(left+.56,2.82,right-.56,4.82,'#35545c');
-      rect(left+.63,2.95,right-.63,4.21,'#486970');
-      panel([[left+.63,3.15],[mid,3.7],[right-.63,3.34],[right-.63,2.95],[left+.63,2.95]],'#36515b');
-      rect(left+.74,4.52,right-.74,4.64,'#7eaaa8');
-      rect(mid-.06,2.77,mid+.06,4.88,'#253439');
-      rect(left+.49,2.73,right-.49,2.83,'#8c7861');
-      rect(left+.85,2.41,left+1.27,2.46,'#c49156');
-    } else {
-      rect(mid-.7,2.3,mid+.7,4.78,'#60564d');
-      rect(mid-.62,2.4,mid+.62,4.67,'#363d3d');
-      for (let j=0;j<7;j++) {
-        rect(mid-.48,2.63+j*.253,mid+.48,2.71+j*.253,'#596361');
-      }
-    }
-    rect(left+.31,5.20,right-.31,5.39,'#5e5143');
-    rect(left+.43,5.27,right-.43,5.33,'#f0c68c');
-    rect(left+.48,.35,right-.48,.41,'#506267');
-  }
-}
-
-const floorDetails = [];
-for (let x=-16;x<16;x+=2) {
-  for (let z=-14;z<14;z+=2) {
-    const index = (x*x*9+z*z*17+Math.abs(x*z)*11)%13;
-    if ((index%3)!==0) continue;
-    const color = index<6 ? '#38454a' : '#414d50';
-    floorDetails.push([x+.024,z+.021,x+1.975,z+1.974,color]);
-  }
-}
-
-const guide = [];
-for (let i=0;i<48;i++) {
-  const a=i*TAU/48;
-  const b=a+.034;
-  for (const [r1,r2,color] of [[3.12,3.18,'#ad8c64'],[2.89,2.925,'#647373']]) {
-    guide.push({points:[[r1*Math.sin(a),0,r1*Math.cos(a)],[r2*Math.sin(a),0,r2*Math.cos(a)],
-      [r2*Math.sin(b),0,r2*Math.cos(b)],[r1*Math.sin(b),0,r1*Math.cos(b)]],color});
-  }
-}
+const renderCastle=createCastleRenderer();
+const fallbackSurfaces=castle.surfaces.map(surface=>({...surface,center:surface.points.reduce(
+  (center,p)=>center.map((value,i)=>value+p[i]/surface.points.length),[0,0,0])}));
 function drawRoom() {
-  const {halfX:x,halfZ:z,height:h} = room;
-  ctx.fillStyle='#333b3e';
+  if(renderCastle && renderCastle())return;
+  ctx.fillStyle='#252229';
   ctx.fillRect(0,0,width,height);
-  tile(-x,-z,x,z,'#343d3e',h);
-  for (let i=-12;i<=12;i+=4) {
-    tile(-x,i-.09,x,i+.09,'#283235',h);
-    tile(-10,i-.105,-3,i-.16,'#99a49b',h-.01);
-    tile(3,i-.105,10,i-.16,'#99a49b',h-.01);
-  }
-  for (const {points,color} of decor) polygon(points,color);
-  tile(-x,-z,x,z,'#3b484c');
-  for (const detail of floorDetails) tile(...detail);
-  ctx.lineWidth=.7;
-  ctx.strokeStyle='#263639';
-  ctx.beginPath();
-  for (let u=-16;u<=16;u+=2) line([u,0,-z],[u,0,z]);
-  for (let v=-12;v<=12;v+=2) line([-x,0,v],[x,0,v]);
-  ctx.stroke();
-  for (const side of [-1,1]) {
-    tile(-x,side*12.9,x,side*13.05,'#a98256');
-    tile(side*15.7,-12.9,side*15.85,12.9,'#a98256');
-    tile(-10,side*5.95,10,side*6.04,'#596768');
-    for (let i=-10;i<10;i+=2) {
-      tile(i,side*5.85,i+.37,side*6.15,'#b58c5b');
-      tile(side*15.4,i,side*15.68,i+.56,'#bc8551');
-      tile(i,side*12.58,i+.56,side*12.85,'#bc8551');
-    }
-  }
-  for (const {points,color} of guide) polygon(points,color);
+  for(const s of fallbackSurfaces)s.depth=view(s.center)[2];
+  fallbackSurfaces.sort((a,b)=>b.depth-a.depth);
+  for(const s of fallbackSurfaces)if(s.depth>-12)polygon(s.points,s.color);
 }
 
 function drawShadow() {
@@ -553,21 +449,24 @@ function drawPlayer() {
   const image=sprite(player.actor,state,frame,angle);
   ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-spriteFoot*pixels),
     Math.round(image.width*pixels),Math.round(spriteHeight*pixels));
-  const label = `${names[state]} · ${String(angle).padStart(3,'0')}°`;
+  const label = `${castle.zoneAt(player.x,player.z).name} · ${names[state]} · ${String(angle).padStart(3,'0')}°`;
   if (telemetry.value !== label) telemetry.value=label;
 }
 
 function placeCamera() {
   sinCam = Math.sin(camera.theta);
   cosCam = Math.cos(camera.theta);
-  const allowed = (p,dir,boundary) => Math.abs(dir)<1e-6 ? Infinity
-    : (Math.sign(dir)*(boundary-.35)-p)/dir;
-  camera.distance = Math.min(camera.zoom,allowed(player.x,sinCam,room.halfX),
-    allowed(player.z,cosCam,room.halfZ));
+  let distance=0;
+  while(distance<camera.zoom){
+    const next=Math.min(distance+.12,camera.zoom);
+    if(!castle.walkable(player.x+sinCam*next,player.z+cosCam*next,.22))break;
+    distance=next;
+  }
+  camera.distance=Math.max(.12,distance);
   camera.x=player.x+sinCam*camera.distance;
   camera.z=player.z+cosCam*camera.distance;
   camera.y=1.11+Math.tan(pitch)*camera.distance+player.y*.42;
-  camera.focal=Math.max(height*.94,Math.min(width,height)*1.02);
+  camera.focal=Math.min(Math.max(height*.94,Math.min(width,height)*1.02),height*.4*camera.distance);
   centerX=width*.5;
   centerY=height*.48;
 }
@@ -706,8 +605,8 @@ function simulate(dt) {
   player.vx=approach(player.vx,dx*speed,momentum,dt);
   player.vz=approach(player.vz,dz*speed,momentum,dt);
   const nextX=player.x+player.vx*dt,nextZ=player.z+player.vz*dt;
-  player.x=clamp(nextX,-room.halfX+2.75,room.halfX-2.75);
-  player.z=clamp(nextZ,-room.halfZ+2.75,room.halfZ-2.75);
+  if(castle.walkable(nextX,player.z,1.4))player.x=nextX;
+  if(castle.walkable(player.x,nextZ,1.4))player.z=nextZ;
   if(player.x!==nextX) player.vx=0;
   if(player.z!==nextZ) player.vz=0;
   if (speed && (!striking || player.attackClock<.15)) {
