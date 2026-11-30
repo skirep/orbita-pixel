@@ -8,12 +8,16 @@ const approach = (value, goal, response, dt) => goal + (value - goal) * Math.exp
 const canvas = document.querySelector('#scene');
 const ctx = canvas.getContext('2d', {alpha: false});
 const telemetry = document.querySelector('#telemetry');
-const frameCounts = {idle: 6, walk: 12, run: 14, jump: 12};
-const names = {idle: 'Repòs', walk: 'Caminar', run: 'Córrer', jump: 'Saltar'};
-const spriteWidth = 44;
-const spriteHeight = 64;
-const spriteScale = 24;
-const spriteFoot = 56;
+const frameCounts = {idle: 6, walk: 12, run: 14, jump: 12, attack: 14};
+const names = {idle: 'Repòs', walk: 'Caminar', run: 'Córrer', jump: 'Saltar', attack: 'Espasa'};
+const spriteWidth = 132;
+const attackWidth = 240;
+const spriteHeight = 192;
+const spriteScale = 72;
+const spriteFoot = 161;
+const attackDuration = .57;
+const actors = {explorador: 'Explorador', exploradora: 'Exploradora'};
+const spriteSize = action => action === 'attack' ? attackWidth : spriteWidth;
 const pitch = 0.22;
 const sinPitch = Math.sin(pitch);
 const cosPitch = Math.cos(pitch);
@@ -41,7 +45,17 @@ const faces = [
   {indices: [1, 2, 6, 5], light: .92}
 ];
 
-function model(action, frame) {
+function model(actor, action, frame) {
+  const female = actor === 'exploradora';
+  const attack = action === 'attack';
+  const swing = frame / (frameCounts.attack - 1);
+  const wind = Math.sin(clamp(swing/.29,0,1)*Math.PI/2);
+  const cut = Math.pow(clamp((swing-.29)/.29,0,1),.82);
+  const recover = clamp((swing-.62)/.38,0,1);
+  const strike = attack ? Math.sin(Math.PI*swing) : 0;
+  const bodyYaw = attack ? (.42*wind-1.07*cut)*(1-recover) : 0;
+  const spin = ([x,y,z]) => [x*Math.cos(bodyYaw)+z*Math.sin(bodyYaw), y,
+    z*Math.cos(bodyYaw)-x*Math.sin(bodyYaw)];
   const boxes = [];
   const phase = frame * TAU / frameCounts[action];
   const step = Math.sin(phase);
@@ -51,33 +65,73 @@ function model(action, frame) {
   const lift = airborne ? Math.sin(progress * Math.PI) : 0;
   const compress = airborne ? (1 - lift) * .08 : 0;
   const bob = pace ? Math.abs(Math.cos(phase)) * .075 * pace : .022 * step;
-  const hip = .91 + bob - compress;
-  const rust = 0xd46a39, amber = 0xf5ab5f, brown = 0x823e36;
+  const hip = .91 + bob - compress - strike*.085;
+  const rust = female ? 0x398789 : 0xd46a39;
+  const amber = female ? 0x74c4be : 0xf5ab5f;
+  const brown = female ? 0x23505b : 0x823e36;
   const navy = 0x34465b, dark = 0x253041, boots = 0x202732;
-  const skin = 0xd59972, cyan = 0x83e4dc, glass = 0x275d68;
+  const skin = female ? 0xda9a78 : 0xd59972, cyan = 0x83e4dc, glass = 0x275d68;
   const strap = 0x303641, gold = 0xe9bb74;
   const slope = action === 'run' ? .16 : .04;
   function box(x, y, z, w, h, d, color, transform = ([px, py, pz]) => [px, py, pz]) {
-    boxes.push({color, points: [
+    boxes.push({color, surfaces:faces, points: [
       [-1,-1,-1], [1,-1,-1], [1,1,-1], [-1,1,-1],
       [-1,-1,1], [1,-1,1], [1,1,1], [-1,1,1]
     ].map(([dx, dy, dz]) => transform([x + dx*w/2, y + dy*h/2, z + dz*d/2]))});
   }
+  function basis(origin, axis) {
+    const up = axis.map(value => value / Math.hypot(...axis));
+    const anchor = Math.abs(up[2]) > .94 ? [0,1,0] : [0,0,1];
+    const rawRight = [up[1]*anchor[2]-up[2]*anchor[1],-up[0]*anchor[2],up[0]*anchor[1]];
+    const right = rawRight.map(value => value/Math.hypot(...rawRight));
+    const forward = [right[1]*up[2]-right[2]*up[1],right[2]*up[0]-right[0]*up[2],
+      right[0]*up[1]-right[1]*up[0]];
+    return point => origin.map((value,index) => value + point[0]*right[index] +
+      point[1]*up[index] + point[2]*forward[index]);
+  }
   function segment(start, end, w, d, color, decorate) {
-    const [x, y, z] = start;
-    const [ex, ey, ez] = end;
-    const length = Math.hypot(ey - y, ez - z);
-    const upY = (y - ey) / length, upZ = (z - ez) / length;
-    const transform = ([px, py, pz]) => [x + px, y + py*upY - pz*upZ, z + py*upZ + pz*upY];
+    const axis = start.map((value,index)=>value-end[index]);
+    const length = Math.hypot(...axis);
+    const transform = basis(start,axis);
     box(0, -length/2, 0, w, length+.035, d, color, transform);
     decorate?.(length, transform);
   }
+  function shaped(rings,color,transform,topCurve=()=>0,sides=12) {
+    const points = rings.flatMap(([y,rx,rz,z=0], ring) => Array.from({length:sides},(_,i)=>{
+      const a = i*TAU/sides;
+      return transform([Math.cos(a)*rx,y+(ring===rings.length-1 ? topCurve(a) : 0),
+        z+Math.sin(a)*rz]);
+    }));
+    const surfaces = [];
+    for (let ring=0;ring<rings.length-1;ring++) {
+      for (let i=0;i<sides;i++) {
+        const a=ring*sides+i,b=ring*sides+(i+1)%sides;
+        const light=.89+Math.sin((i+.5)*TAU/sides)*.13-Math.cos((i+.5)*TAU/sides)*.105+ring*.065;
+        surfaces.push({indices:[b,a,a+sides,b+sides],light});
+      }
+    }
+    boxes.push({color,points,surfaces});
+  }
+  function sword(hand, direction) {
+    const local = basis(hand,direction);
+    box(0,-.04,0,.069,.23,.067,0x4b3536,local);
+    box(0,-.164,0,.091,.049,.088,0xd89b59,local);
+    box(0,.09,0,.282,.047,.087,gold,local);
+    box(0,.1,0,.094,.063,.10,0xffda8f,local);
+    for (const side of [-1,1]) {
+      box(side*.129,.076,0,.049,.072,.074,0x9e633e,local);
+      box(0,-.111+side*.036,0,.073,.014,.071,0x92715a,local);
+    }
+    shaped([[.112,.064,.024],[.167,.076,.027],[.685,.051,.019],[.83,.001,.001]],
+      0x9cbecb,local,()=>0,4);
+    box(0,.408,0,.025,.491,.055,0xd9f4ec,local);
+  }
   for (const side of [-1, 1]) {
-    const x = side * .143;
+    const x = side * (female ? .152 : .143);
     const stride = step * side * pace;
     const tuck = airborne ? lift * (side === 1 ? .24 : .12) : 0;
     const footY = airborne ? .105 + tuck : .09 + Math.max(0, Math.cos(phase) * side) * .22 * pace;
-    const footZ = airborne ? lift * side * .25 : stride * .55;
+    const footZ = airborne ? lift * side * .25 : stride * .55 + strike * side * .24;
     const knee = [x, (hip + footY)/2, footZ*.49 + .08 + tuck*.65];
     segment([x, hip+.03, 0], knee, .225, .275, navy, (len, local) => {
       box(side*.11, -len*.47, -.015, .063,.19,.17, dark, local);
@@ -85,64 +139,145 @@ function model(action, frame) {
     });
     segment(knee, [x, footY+.037, footZ], .191, .221, dark, (len, local) => {
       box(0,-len*.22,.112,.14,.126,.042,navy,local);
+      box(0,-len*.23,.137,.117,.021,.022,female ? amber : 0x607383,local);
+      box(0,-len*.30,.135,.109,.016,.017,0x24303a,local);
     });
     box(x,footY,footZ+.048,.212,.145,.34,boots);
     box(x,footY-.052,footZ+.054,.222,.046,.358,0x61554a);
     box(x,footY+.033,footZ+.16,.16,.042,.092,0x515d61);
+    box(x,footY+.075,footZ+.071,.16,.021,.025,gold);
+    box(x,footY+.068,footZ+.118,.13,.016,.015,0x849192);
   }
-  const body = ([x,y,z]) => [x, hip+y, z+y*slope];
+  const body = ([x,y,z]) => spin([x, hip+y, z+y*slope]);
   const torso = (x,y,z,w,h,d,c) => box(x,y,z,w,h,d,c,body);
-  torso(0,.055,0,.52,.19,.34,brown);
-  torso(0,.27,0,.56,.42,.38,rust);
-  torso(0,.44,-.002,.61,.187,.365,amber);
-  torso(0,.122,.196,.53,.056,.036,strap);
-  torso(0,.123,.22,.117,.075,.045,gold);
-  torso(.014,.305,.204,.039,.32,.045,brown);
-  torso(-.155,.24,.197,.15,.13,.037,amber);
-  torso(.152,.343,.199,.105,.058,.04,gold);
+  torso(0,.055,0,female ? .54 : .52,.19,.34,brown);
+  if (female) {
+    shaped([[.105,.22,.16],[.205,.193,.145],[.285,.224,.205,.027],
+      [.382,.261,.235,.045],[.434,.227,.198,.028]],rust,body,a=>.047*(1-Math.max(0,Math.sin(a))**6));
+    shaped([[.26,.215,.184,.016],[.38,.237,.21,.043],[.46,.205,.175,.025],
+      [.514,.137,.128,.002],[.55,.082,.084]],skin,body);
+    for (const side of [-1,1]) {
+      const start=[side*.185,.47,.165];
+      const end=[side*.129,.527,.0];
+      segment(body(start),body(end),.059,.033,rust,(len,local)=>{
+        box(0,-len*.35,0,.041,.043,.049,gold,local);
+      });
+      torso(side*.152,.14,.167,.074,.043,.046,gold);
+      torso(side*.156,.324,.237,.071,.016,.03,amber);
+    }
+    torso(0,.12,.165,.435,.048,.044,strap);
+    torso(0,.132,.195,.101,.058,.038,gold);
+    torso(0,.445,.204,.028,.04,.024,gold);
+  } else {
+    torso(0,.27,0,.56,.42,.38,rust);
+    torso(0,.44,-.002,.61,.187,.365,amber);
+    torso(0,.122,.196,.53,.056,.036,strap);
+    torso(0,.123,.22,.117,.075,.045,gold);
+    torso(.014,.305,.204,.039,.32,.045,brown);
+    torso(.014,.3,.228,.013,.29,.014,0xc48663);
+    torso(.014,.381,.241,.028,.045,.021,gold);
+    torso(-.155,.24,.197,.15,.13,.037,amber);
+    torso(-.155,.279,.223,.122,.021,.013,brown);
+    torso(.152,.343,.199,.105,.058,.04,gold);
+    torso(.152,.347,.223,.072,.017,.012,brown);
+  }
   torso(0,.35,-.235,.374,.34,.16,0x424c50);
   torso(0,.39,-.324,.284,.19,.04,0x556168);
   torso(0,.235,-.326,.271,.045,.037,gold);
   torso(-.155,.428,-.288,.104,.178,.106,0x498b88);
   torso(.197,.31,-.275,.065,.24,.125,brown);
   for (const side of [-1,1]) {
-    const x = side*.355;
-    const armSwing = -step*side*pace;
+    const armed = side === 1;
+    const x = side*(female ? .295 : .355);
+    const armSwing = -step*side*pace*(armed ? .6 : 1);
     const shoulder = [x, hip+.43, .03];
     const elbow = [x+side*(.028 + lift*.1), hip+.235+lift*.19, armSwing*.27 - .043];
-    const hand = [elbow[0]+side*lift*.04, hip+.035+lift*.38+(pace===1 ? .072 : 0), armSwing*.41+.08+lift*.17];
-    segment(shoulder, elbow,.18,.212,rust,(len,local) => {
-      box(0,-len*.22,-.011,.201,.115,.232,amber,local);
+    const hand = [elbow[0]+side*lift*.04, hip+.045+lift*.28+(pace===1 ? .072 : 0), armSwing*.31+.11+lift*.14];
+    let bladeDirection = [.09,.86,.26];
+    if (attack && armed) {
+      const sweep = (1.87*wind-3.31*cut)*(1-recover);
+      const reach = strike*.49;
+      elbow[0] = x+(Math.sin(sweep)*.24+.045)*strike;
+      elbow[1] += strike*.10;
+      elbow[2] += Math.cos(sweep)*strike*.21;
+      hand[0] = x+Math.sin(sweep)*reach;
+      hand[1] += strike*(.36-.14*cut);
+      hand[2] += Math.cos(sweep)*reach;
+      bladeDirection = [Math.sin(sweep)*strike, .88-.81*strike, .26+Math.cos(sweep)*strike];
+    }
+    segment(spin(shoulder),spin(elbow),female ? .135 : .18,.19,female ? skin : rust,(len,local) => {
+      box(0,-len*.15,-.011,female ? .15 : .201,.115,.211,amber,local);
+      box(0,-len*.18,.105,.108,.019,.014,brown,local);
     });
-    segment(elbow,hand,.153,.17,rust,(len,local) => {
-      box(0,-len*.78,.01,.16,.088,.177,brown,local);
-      box(0,-len,.012,.145,.125,.154,strap,local);
+    segment(spin(elbow),spin(hand),.137,.15,female ? skin : rust,(len,local) => {
+      box(0,-len*.78,.01,.16,.105,.162,brown,local);
+      box(0,-len*.75,.09,.098,.025,.016,gold,local);
+      box(0,-len,.012,.142,.115,.145,strap,local);
     });
+    if (armed) sword(spin(hand),spin(bladeDirection));
   }
-  torso(0,.526,.021,.38,.102,.317,0x418988);
-  torso(-.129,.475,-.235-lift*.036,.091,.102,.167,0x50a8a0);
-  torso(0,.695,.021,.399,.299,.349,skin);
-  torso(0,.783,-.006,.49,.223,.43,0x422c2c);
-  torso(0,.871,-.014,.415,.093,.396,0x674434);
-  torso(-.112,.911,.017,.192,.062,.238,0x865238);
-  torso(.123,.821,.175,.207,.126,.09,0x674434);
-  torso(0,.703,.214,.462,.126,.098,strap);
-  torso(-.115,.711,.27,.167,.087,.049,glass);
-  torso(.115,.711,.27,.167,.087,.049,glass);
-  torso(-.136,.731,.298,.119,.034,.022,cyan);
-  torso(.095,.731,.298,.119,.034,.022,cyan);
-  torso(0,.651,.204,.087,.064,.096,skin);
-  torso(0,.603,.204,.117,.023,.025,0x693e37);
-  torso(-.223,.717,.031,.072,.107,.119,gold);
-  torso(.223,.717,.031,.072,.107,.119,gold);
+  if (female) {
+    const hair=0x71352c, highlight=0xb76542;
+    shaped([[.54,.08,.09],[.59,.144,.129,.036],[.68,.192,.16,.022],
+      [.785,.195,.17,.016],[.85,.153,.15],[.867,.06,.074]],skin,body);
+    shaped([[.722,.208,.18,-.01],[.84,.217,.19,-.018],[.926,.147,.144,-.008],
+      [.947,.027,.035]],hair,body);
+    torso(.145,.779,.136,.107,.163,.101,hair);
+    torso(.085,.872,.172,.13,.043,.055,highlight);
+    torso(-.02,.901,.153,.135,.025,.041,0x985032);
+    torso(-.173,.745,-.036,.084,.231,.266,hair);
+    torso(.157,.727,-.118,.11,.245,.164,hair);
+    torso(0,.817,-.21,.17,.122,.144,gold);
+    for (let i=0;i<6;i++) {
+      const t=i/5;
+      torso(.017+Math.sin(i*1.55)*.023+t*.046,.784-t*.43,-.257-t*(.18+pace*.15)-lift*t*.13,
+        .16-t*.051,.113,.129,i%2 ? hair : 0x824130);
+    }
+    torso(.074,.338,-.452-pace*.15-lift*.13,.094,.031,.083,gold);
+    for (const side of [-1,1]) {
+      torso(side*.078,.73,.164,.074,.023,.029,hair);
+      torso(side*.077,.695,.18,.078,.025,.029,0x382934);
+      torso(side*.068,.692,.197,.034,.016,.013,0x80c9bc);
+      torso(side*.071,.697,.205,.013,.008,.009,0xf0eaed);
+      torso(side*.172,.653,.083,.041,.046,.051,0xd79663);
+      torso(side*.186,.606,.09,.026,.056,.023,gold);
+    }
+    torso(0,.652,.186,.052,.05,.053,0xe1a484);
+    torso(0,.605,.17,.068,.019,.031,0x9d5456);
+    torso(.009,.6,.19,.035,.009,.012,0xd6867d);
+  } else {
+    torso(0,.526,.021,.38,.102,.317,0x418988);
+    torso(-.129,.475,-.235-lift*.036,.091,.102,.167,0x50a8a0);
+    torso(0,.695,.021,.399,.299,.349,skin);
+    torso(0,.783,-.006,.49,.223,.43,0x422c2c);
+    torso(0,.871,-.014,.415,.093,.396,0x674434);
+    torso(-.112,.911,.017,.192,.062,.238,0x865238);
+    torso(.123,.821,.175,.207,.126,.09,0x674434);
+    torso(0,.703,.214,.462,.126,.098,strap);
+    torso(-.115,.711,.27,.167,.087,.049,glass);
+    torso(.115,.711,.27,.167,.087,.049,glass);
+    torso(-.136,.731,.298,.119,.034,.022,cyan);
+    torso(.095,.731,.298,.119,.034,.022,cyan);
+    torso(0,.651,.204,.087,.064,.096,skin);
+    torso(0,.603,.204,.117,.023,.025,0x693e37);
+    torso(-.223,.717,.031,.072,.107,.119,gold);
+    torso(.223,.717,.031,.072,.107,.119,gold);
+    torso(-.17,.825,-.05,.041,.092,.319,0x754e3b);
+    torso(-.103,.937,.032,.121,.022,.208,0x9b6243);
+    torso(.13,.882,.141,.117,.021,.072,0x906044);
+    torso(0,.697,.306,.048,.038,.022,0x577b7d);
+    torso(-.145,.717,.305,.035,.054,.019,0xabfff2);
+    torso(.087,.717,.305,.022,.049,.019,0xb6f7e9);
+    torso(.134,.606,.165,.052,.049,.035,0xa86755);
+  }
   return boxes;
 }
 
-function rasterTriangle(bytes, depth, [ax, ay, az], [bx, by, bz], [cx, cy, cz], color, light) {
+function rasterTriangle(bytes, depth, stride, [ax, ay, az], [bx, by, bz], [cx, cy, cz], color, light) {
   const determinant = (by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
   if (Math.abs(determinant) < .001) return;
   const minX = Math.max(0, Math.floor(Math.min(ax,bx,cx)));
-  const maxX = Math.min(spriteWidth-1, Math.ceil(Math.max(ax,bx,cx)));
+  const maxX = Math.min(stride-1, Math.ceil(Math.max(ax,bx,cx)));
   const minY = Math.max(0, Math.floor(Math.min(ay,by,cy)));
   const maxY = Math.min(spriteHeight-1, Math.ceil(Math.max(ay,by,cy)));
   const r = ((color >> 16) & 255) * light;
@@ -155,7 +290,7 @@ function rasterTriangle(bytes, depth, [ax, ay, az], [bx, by, bz], [cx, cy, cz], 
       const w = 1-u-v;
       if (Math.min(u,v,w) < -1e-5) continue;
       const z = az*u+bz*v+cz*w;
-      const i = y*spriteWidth+x;
+      const i = y*stride+x;
       if (z <= depth[i]) continue;
       depth[i] = z;
       bytes[i*4] = r;
@@ -166,32 +301,34 @@ function rasterTriangle(bytes, depth, [ax, ay, az], [bx, by, bz], [cx, cy, cz], 
   }
 }
 
-const poses = Object.fromEntries(Object.entries(frameCounts).map(([state,count]) =>
-  [state, Array.from({length:count}, (_,i) => model(state,i))]));
-function spriteFrame(action, frame, angle) {
+const poses = Object.fromEntries(Object.keys(actors).map(actor => [actor,
+  Object.fromEntries(Object.entries(frameCounts).map(([state,count]) =>
+    [state,Array.from({length:count},(_,i)=>model(actor,state,i))]))]));
+function spriteFrame(actor, action, frame, angle) {
+  const stride = spriteSize(action);
   const a = angle*RAD;
   const sin = Math.sin(a), cos = Math.cos(a);
-  const image = new ImageData(spriteWidth,spriteHeight);
-  const depth = new Float32Array(spriteWidth*spriteHeight).fill(-Infinity);
-  for (const {color, points} of poses[action][frame]) {
+  const image = new ImageData(stride,spriteHeight);
+  const depth = new Float32Array(stride*spriteHeight).fill(-Infinity);
+  for (const {color,points,surfaces} of poses[actor][action][frame]) {
     const projected = points.map(([x,y,z]) => {
       const forward = x*sin+z*cos;
-      return [spriteWidth/2+(x*cos-z*sin)*spriteScale,
+      return [stride/2+(x*cos-z*sin)*spriteScale,
         spriteFoot-(y*cosPitch-forward*sinPitch)*spriteScale,
         forward*cosPitch+y*sinPitch];
     });
-    for (const {indices, light} of faces) {
+    for (const {indices, light} of surfaces) {
       const [a,b,c,d] = indices.map(index => projected[index]);
       // Only draw front-facing triangles in image coordinates.
       if ((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]) >= 0) continue;
-      rasterTriangle(image.data,depth,a,b,c,color,light);
-      rasterTriangle(image.data,depth,a,c,d,color,light);
+      rasterTriangle(image.data,depth,stride,a,b,c,color,light);
+      rasterTriangle(image.data,depth,stride,a,c,d,color,light);
     }
   }
-  const outlined = new ImageData(spriteWidth,spriteHeight);
+  const outlined = new ImageData(stride,spriteHeight);
   for (let y=1;y<spriteHeight-1;y++) {
-    for (let x=1;x<spriteWidth-1;x++) {
-      const i = (y*spriteWidth+x)*4;
+    for (let x=1;x<stride-1;x++) {
+      const i = (y*stride+x)*4;
       if (image.data[i+3]) {
         outlined.data[i]=image.data[i];
         outlined.data[i+1]=image.data[i+1];
@@ -199,7 +336,7 @@ function spriteFrame(action, frame, angle) {
         outlined.data[i+3]=255;
         continue;
       }
-      if (image.data[i-1] || image.data[i+7] || image.data[i+3-spriteWidth*4] || image.data[i+3+spriteWidth*4]) {
+      if (image.data[i-1] || image.data[i+7] || image.data[i+3-stride*4] || image.data[i+3+stride*4]) {
         outlined.data.set([25,26,34,255],i);
       }
     }
@@ -207,8 +344,8 @@ function spriteFrame(action, frame, angle) {
   return outlined;
 }
 
-function sprite(action, frame, angle) {
-  const key = `${action}/${frame}/${angle}`;
+function sprite(actor, action, frame, angle) {
+  const key = `${actor}/${action}/${frame}/${angle}`;
   if (sprites.has(key)) {
     const hit = sprites.get(key);
     sprites.delete(key);
@@ -216,15 +353,15 @@ function sprite(action, frame, angle) {
     return hit;
   }
   const surface = document.createElement('canvas');
-  surface.width = spriteWidth;
+  surface.width = spriteSize(action);
   surface.height = spriteHeight;
-  surface.getContext('2d').putImageData(spriteFrame(action,frame,angle),0,0);
-  if (sprites.size >= 420) sprites.delete(sprites.keys().next().value);
+  surface.getContext('2d').putImageData(spriteFrame(actor,action,frame,angle),0,0);
+  if (sprites.size >= 150) sprites.delete(sprites.keys().next().value);
   sprites.set(key,surface);
   return surface;
 }
 
-const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0};
+const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,attackClock:attackDuration,actor:'explorador'};
 const camera = {x:0,y:0,z:0,theta:.63,distance:5.2,zoom:5.2,focal:1};
 let sinCam, cosCam, centerX, centerY;
 const decor = [];
@@ -404,12 +541,15 @@ function drawPlayer() {
   const state = player.state;
   const count = frameCounts[state];
   const pace = state==='run' ? .48 : state==='walk' ? .76 : 1.7;
-  const frame = state==='jump'
+  const frame = state==='attack'
+    ? clamp(Math.floor(player.attackClock/attackDuration*count),0,count-1)
+    : state==='jump'
     ? clamp(Math.floor(player.jumpClock/.73*count),0,count-1)
     : Math.floor(player.clock/pace*count)%count;
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(sprite(state,frame,angle),Math.round(x-spriteWidth*pixels/2),
-    Math.round(y-spriteFoot*pixels),Math.round(spriteWidth*pixels),Math.round(spriteHeight*pixels));
+  const image=sprite(player.actor,state,frame,angle);
+  ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-spriteFoot*pixels),
+    Math.round(image.width*pixels),Math.round(spriteHeight*pixels));
   const label = `${names[state]} · ${String(angle).padStart(3,'0')}°`;
   if (telemetry.value !== label) telemetry.value=label;
 }
@@ -464,11 +604,16 @@ const movement=stick(document.querySelector('#move'));
 const orbit=stick(document.querySelector('#orbit'));
 const keys=new Set();
 const supported=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
-  'KeyQ','KeyE','Space','ShiftLeft','ShiftRight']);
+  'KeyQ','KeyE','KeyF','Space','ShiftLeft','ShiftRight']);
 const dialog=document.querySelector('#sprites');
 const runButton=document.querySelector('#run');
 const jumpButton=document.querySelector('#jump');
-let jumpRequested=false, runPointer=null, drag=null;
+const attackButton=document.querySelector('#attack');
+const character=document.querySelector('#character');
+let jumpRequested=false, attackRequested=false, runPointer=null, drag=null;
+character.addEventListener('change',()=>{
+  if (Object.hasOwn(actors,character.value)) player.actor=character.value;
+});
 function resetInput() {
   keys.clear();
   movement.reset();
@@ -476,17 +621,20 @@ function resetInput() {
   runPointer=null;
   runButton.dataset.held='false';
   jumpButton.dataset.held='false';
-  jumpRequested=false;
+  attackButton.dataset.held='false';
+  jumpRequested=attackRequested=false;
   drag=null;
 }
 addEventListener('blur',resetInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden) resetInput();});
 addEventListener('keydown',event=>{
   if(dialog.open || !supported.has(event.code) || event.ctrlKey || event.metaKey || event.altKey ||
-    event.target instanceof HTMLButtonElement) return;
+    event.target instanceof HTMLSelectElement ||
+    (event.target instanceof HTMLButtonElement && event.code==='Space')) return;
   event.preventDefault();
   keys.add(event.code);
   if (event.code==='Space'&&!event.repeat) jumpRequested=true;
+  if (event.code==='KeyF'&&!event.repeat) attackRequested=true;
 });
 addEventListener('keyup',event=>keys.delete(event.code));
 runButton.addEventListener('pointerdown',event=>{
@@ -502,16 +650,20 @@ for (const type of ['pointerup','pointercancel','lostpointercapture']) {
     runButton.dataset.held='false';
   });
 }
-jumpButton.addEventListener('pointerdown',event=>{
-  if(event.button!==0) return;
-  jumpButton.setPointerCapture(event.pointerId);
-  jumpButton.dataset.held='true';
-  jumpRequested=true;
-});
-for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-  jumpButton.addEventListener(type,()=>{jumpButton.dataset.held='false';});
+function actionControl(button, request) {
+  button.addEventListener('pointerdown',event=>{
+    if(event.button!==0) return;
+    button.setPointerCapture(event.pointerId);
+    button.dataset.held='true';
+    request();
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(type,()=>{button.dataset.held='false';});
+  }
+  button.addEventListener('click',event=>{if(event.detail===0) request();});
 }
-jumpButton.addEventListener('click',event=>{if(event.detail===0) jumpRequested=true;});
+actionControl(jumpButton,()=>{jumpRequested=true;});
+actionControl(attackButton,()=>{attackRequested=true;});
 canvas.addEventListener('pointerdown',event=>{
   if(drag || event.button!==0) return;
   drag={id:event.pointerId,x:event.clientX};
@@ -539,7 +691,11 @@ function simulate(dt) {
   const f=-movement.input.y+down('KeyW','ArrowUp')-down('KeyS','ArrowDown');
   const strength=Math.hypot(x,f);
   const run=runPointer!==null || down('ShiftLeft','ShiftRight') || Math.hypot(movement.input.x,movement.input.y)>.87;
-  const speed=(run ? 6.2 : 2.75)*clamp((strength-.09)/.91,0,1);
+  if(attackRequested && player.attackClock>=attackDuration) player.attackClock=0;
+  attackRequested=false;
+  player.attackClock=Math.min(attackDuration,player.attackClock+dt);
+  const striking=player.attackClock<attackDuration;
+  const speed=(striking ? 1.2 : run ? 6.2 : 2.75)*clamp((strength-.09)/.91,0,1);
   const theta=camera.theta;
   const dx=speed ? (x*Math.cos(theta)-f*Math.sin(theta))/strength : 0;
   const dz=speed ? (-x*Math.sin(theta)-f*Math.cos(theta))/strength : 0;
@@ -551,7 +707,7 @@ function simulate(dt) {
   player.z=clamp(nextZ,-room.halfZ+2.75,room.halfZ-2.75);
   if(player.x!==nextX) player.vx=0;
   if(player.z!==nextZ) player.vz=0;
-  if (speed) {
+  if (speed && (!striking || player.attackClock<.15)) {
     const target=Math.atan2(dx,dz);
     const delta=turn(target-player.facing+Math.PI)-Math.PI;
     player.facing=turn(player.facing+delta*(1-Math.exp(-16*dt)));
@@ -568,7 +724,7 @@ function simulate(dt) {
     if (player.y===0) player.vy=0;
   }
   const velocity=Math.hypot(player.vx,player.vz);
-  const state=player.y>0 ? 'jump' : velocity>3.15 ? 'run' : velocity>.14 ? 'walk' : 'idle';
+  const state=striking ? 'attack' : player.y>0 ? 'jump' : velocity>3.15 ? 'run' : velocity>.14 ? 'walk' : 'idle';
   if (state!==player.state) player.clock=0;
   player.state=state;
   player.clock+=dt;
@@ -578,55 +734,124 @@ let last;
 function loop(now) {
   const dt=clamp((now-(last??now))/1000,0,.05);
   last=now;
-  if(!dialog.open) simulate(dt);
-  placeCamera();
-  drawRoom();
-  drawPlayer();
+  if(!dialog.open) {
+    simulate(dt);
+    placeCamera();
+    drawRoom();
+    drawPlayer();
+  }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-const status=document.querySelector('#exportStatus');
+const exportStatus=document.querySelector('#exportStatus');
 const exportButton=document.querySelector('#exportSprites');
+const animationSelect=document.querySelector('#action');
+const angles=document.querySelector('#angles');
+const anglesPerSheet=15;
+let exportJob;
+const angleLabel=angle=>String(angle).padStart(3,'0');
+for(let angle=0;angle<360;angle+=anglesPerSheet) {
+  angles.add(new Option(`${angleLabel(angle)}°–${angleLabel(angle+anglesPerSheet-1)}° (PNG)`,angle));
+}
+
 document.querySelector('#openSprites').addEventListener('click',()=>{
   resetInput();
+  exportStatus.textContent='';
   dialog.showModal();
 });
+dialog.addEventListener('close',()=>exportJob?.abort());
+
+// PNG data is already compressed, so the ZIP stores each PNG without recompressing it.
+async function zipSheets(files) {
+  const encoder=new TextEncoder();
+  const headers=[], directories=[];
+  const table=Uint32Array.from({length:256},(_,i)=>{
+    for(let bit=0;bit<8;bit++) i=(i>>>1)^((i&1) ? 0xedb88320 : 0);
+    return i;
+  });
+  let offset=0, directorySize=0;
+  function header(size,signature) {
+    const view=new DataView(new ArrayBuffer(size));
+    view.setUint32(0,signature,true);
+    return view;
+  }
+  for(const {name,blob} of files) {
+    const filename=encoder.encode(name);
+    const data=new Uint8Array(await blob.arrayBuffer());
+    let crc=0xffffffff;
+    for(const byte of data) crc=(crc>>>8)^table[(crc^byte)&255];
+    crc=(crc^0xffffffff)>>>0;
+    const local=header(30,0x04034b50);
+    local.setUint16(4,20,true);
+    local.setUint16(12,33,true);
+    local.setUint32(14,crc,true);
+    local.setUint32(18,data.length,true);
+    local.setUint32(22,data.length,true);
+    local.setUint16(26,filename.length,true);
+    headers.push(local.buffer,filename,blob);
+    const directory=header(46,0x02014b50);
+    directory.setUint16(4,20,true);
+    new Uint8Array(directory.buffer,6,26).set(new Uint8Array(local.buffer,4,26));
+    directory.setUint32(42,offset,true);
+    directories.push(directory.buffer,filename);
+    offset+=30+filename.length+data.length;
+    directorySize+=46+filename.length;
+  }
+  const end=header(22,0x06054b50);
+  end.setUint16(8,files.length,true);
+  end.setUint16(10,files.length,true);
+  end.setUint32(12,directorySize,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...headers,...directories,end.buffer],{type:'application/zip'});
+}
 
 exportButton.addEventListener('click',async()=>{
-  const action=document.querySelector('#action').value;
+  const actor=player.actor;
+  const action=animationSelect.value;
   const count=frameCounts[action];
-  const columnsPerRow=90;
-  const rowsPerFrame=4;
+  const stride=spriteSize(action);
+  const all=angles.value==='all';
+  const starts=all ? Array.from({length:360/anglesPerSheet},(_,i)=>i*anglesPerSheet) : [Number(angles.value)];
   const sheet=document.createElement('canvas');
-  sheet.width=columnsPerRow*spriteWidth;
-  sheet.height=count*rowsPerFrame*spriteHeight;
+  sheet.width=anglesPerSheet*stride;
+  sheet.height=count*spriteHeight;
   const output=sheet.getContext('2d');
+  const files=[];
+  const base=`orbita-pixel-${actor}-${action}`;
+  exportJob=new AbortController();
+  const {signal}=exportJob;
   exportButton.disabled=true;
   try {
-    for (let frame=0;frame<count;frame++) {
-      for(let row=0;row<rowsPerFrame;row++) {
-        for (let column=0;column<columnsPerRow;column++) {
-          const angle=row*columnsPerRow+column;
-          output.putImageData(spriteFrame(action,frame,angle),column*spriteWidth,
-            (frame*rowsPerFrame+row)*spriteHeight);
+    let completed=0;
+    const total=starts.length*count;
+    for(const start of starts) {
+      for(let frame=0;frame<count;frame++) {
+        signal.throwIfAborted();
+        for(let column=0;column<anglesPerSheet;column++) {
+          output.putImageData(spriteFrame(actor,action,frame,start+column),
+            column*stride,frame*spriteHeight);
         }
-        status.textContent=`Generant ${frame*rowsPerFrame+row+1} de ${count*rowsPerFrame} files…`;
+        exportStatus.textContent=`Generant ${++completed} de ${total} files…`;
         await new Promise(requestAnimationFrame);
       }
+      const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
+      if(!blob) throw new Error('No s’ha pogut codificar el PNG.');
+      files.push({name:`${base}-${angleLabel(start)}-${angleLabel(start+anglesPerSheet-1)}.png`,blob});
     }
-    const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
-    if(!blob) throw new Error('No s’ha pogut codificar el PNG.');
+    const blob=all ? await zipSheets(files) : files[0].blob;
+    signal.throwIfAborted();
     const url=URL.createObjectURL(blob);
     const link=document.createElement('a');
     link.href=url;
-    link.download=`orbita-pixel-${action}-360.png`;
+    link.download=all ? `${base}-360.zip` : files[0].name;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30_000);
-    status.textContent=`${count*360} imatges · ${sheet.width} × ${sheet.height} píxels`;
-  } catch (error) {
-    status.textContent=error.message;
+    exportStatus.textContent=`${count*starts.length*anglesPerSheet} imatges · ${starts.length} PNG`;
+  } catch(error) {
+    if(!signal.aborted) exportStatus.textContent=error.message;
   } finally {
     exportButton.disabled=false;
+    exportJob=null;
   }
 });
