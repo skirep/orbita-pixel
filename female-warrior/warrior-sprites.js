@@ -85,6 +85,74 @@ const WarriorSprites = (() => {
     return new Player(root, compile(layout, character, animations));
   }
 
+  // Coordinates within the trimmed preview frames. The rear view has no visible chest.
+  const chestPivots = {
+    run: {
+      0: [[195,148],[202,143],[193,145],[196,149]],
+      90: [[310,149],[284,156],[329,156],[299,151]],
+      270: [[102,139],[85,157],[104,142],[86,144]]
+    },
+    jump: {
+      0: [[143,121],[147,120],[157,128],[181,132]],
+      90: [[171,122],[182,125],[168,121],[188,124]],
+      270: [[66,119],[80,126],[83,122],[95,125]]
+    }
+  };
+
+  function createChestPose() {
+    const source = document.createElement('canvas');
+    const output = document.createElement('canvas');
+    const sourceCtx = source.getContext('2d',{willReadFrequently:true});
+    const outputCtx = output.getContext('2d');
+    const cache = new WeakMap();
+
+    return function deform(pose,dx,dy) {
+      if (!pose.chest || (!dx && !dy)) return pose;
+      const [x,y,w,h]=pose.rect;
+      let patches=cache.get(pose.image);
+      if (!patches) {
+        patches=new Map();
+        cache.set(pose.image,patches);
+      }
+      const key=`${x}/${y}`;
+      let patch=patches.get(key);
+      if (!patch) {
+        const [cx,cy,rx,ry]=pose.chest;
+        const left=Math.max(0,cx-rx), top=Math.max(0,cy-ry);
+        const width=Math.min(w,cx+rx)-left, height=Math.min(h,cy+ry)-top;
+        source.width=width;
+        source.height=height;
+        sourceCtx.drawImage(pose.image,x+left,y+top,width,height,0,0,width,height);
+        const pixels=sourceCtx.getImageData(0,0,width,height);
+        const warped=sourceCtx.createImageData(width,height);
+        const weight=new Float32Array(width*height);
+        for(let py=0;py<height;py++)for(let px=0;px<width;px++){
+          const r2=((left+px-cx)/rx)**2+((top+py-cy)/ry)**2;
+          weight[py*width+px]=Math.max(0,1-r2)**2;
+        }
+        patch={left,top,width,height,pixels,warped,weight};
+        patches.set(key,patch);
+      }
+      const {left,top,width,height,pixels,warped,weight}=patch;
+      for(let py=0;py<height;py++)for(let px=0;px<width;px++){
+        const i=py*width+px;
+        const sx=Math.max(0,Math.min(width-1,Math.round(px-dx*weight[i])));
+        const sy=Math.max(0,Math.min(height-1,Math.round(py-dy*weight[i])));
+        const j=(sy*width+sx)*4, k=i*4;
+        warped.data[k]=pixels.data[j];
+        warped.data[k+1]=pixels.data[j+1];
+        warped.data[k+2]=pixels.data[j+2];
+        warped.data[k+3]=pixels.data[j+3];
+      }
+      if(output.width<w)output.width=w;
+      if(output.height<h)output.height=h;
+      outputCtx.clearRect(0,0,w,h);
+      outputCtx.drawImage(pose.image,x,y,w,h,0,0,w,h);
+      outputCtx.putImageData(warped,left,top);
+      return {...pose,image:output,rect:[0,0,w,h]};
+    };
+  }
+
   async function loadPreview(root, action) {
     const response = await fetch(new URL(`${action}.json`, root));
     if (!response.ok) throw new Error(`Missing Iria frames: ${action}`);
@@ -110,8 +178,10 @@ const WarriorSprites = (() => {
         const time = looping.has(action) ? timeMs % duration : timeMs;
         const index = time >= duration ? ends.length - 1 : ends.findIndex(end => time < end);
         const frame = direction.frames[index];
+        const pivot=chestPivots[action]?.[direction.angle]?.[index];
         return {
           image, rect: frame.rect, offset: frame.offset,
+          chest:pivot && [...pivot,direction.angle===0?47:35,33],
           pixelsPerUnit: direction.height / height,
           action, angle: direction.angle
         };
@@ -315,5 +385,5 @@ const WarriorSprites = (() => {
     }
   }
 
-  return {load, loadPreview, names};
+  return {load, loadPreview, createChestPose, names};
 })();

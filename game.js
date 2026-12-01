@@ -166,9 +166,15 @@ function model(actor, action, frame) {
     [.41,chest+.025,.167],[.49,chest,.132],[.535,.089,.083]],duelist?skin:clothColor,body);
   const sway=gait*Math.sin(phase-.65)*.025+slash*.047;
   if(duelist){
+    const sideMotion=action==='run' ? Math.sin(phase-.55)*.042 : 0;
+    const jumpMotion=action==='jump' ? .027*Math.sin(phase*1.65-.85)*Math.exp(-frame*.045) : 0;
+    const cuirass=([x,y,z])=>{
+      const weight=Math.max(0,1-((y-.36)/.15)**2)*clamp(z/.24,0,1);
+      return body([x+sideMotion*weight,y+jumpMotion*weight,z]);
+    };
     shaped([[.095,.20,.143],[.18,.182,.14],[.26,.20,.164,.008,.03],
       [.338,.234,.192,.03,.095],[.391,.225,.178,.033,.081],[.461,.207,.146,.02,.055]],
-      clothColor,body,(angle,ring,n)=>ring===n-1 ? -.057*Math.max(0,Math.sin(angle))**6 : 0,28);
+      clothColor,cuirass,(angle,ring,n)=>ring===n-1 ? -.057*Math.max(0,Math.sin(angle))**6 : 0,28);
     // Flared riding skirt, cut high over the leading thigh.
     shaped([[-.31,.284,.205,-.023],[-.19,.281,.196,-.017],[-.04,.249,.169],
       [.095,.207,.145]],clothColor,body,(angle,ring)=>ring===0 ?
@@ -543,14 +549,44 @@ function drawShadow(actor) {
   ctx.restore();
 }
 
+const deformIriaChest=WarriorSprites.createChestPose();
+const iriaChest={x:0,y:0,vx:0,vy:0,airborne:false};
+
+function resetIriaChest(){
+  Object.assign(iriaChest,{x:0,y:0,vx:0,vy:0,airborne:false});
+}
+
+function updateIriaChest(dt,movementState,impactSpeed){
+  if(player.actor!=='exploradora')return;
+  const airborne=player.y>0;
+  if(airborne && !iriaChest.airborne)iriaChest.vy+=.69;
+  if(!airborne && iriaChest.airborne)iriaChest.vy+=Math.min(1.34,impactSpeed*.21);
+  iriaChest.airborne=airborne;
+  const pace=(warriorPreviews.get('run')?.duration ?? 470)/1000;
+  const stride=player.state==='run'?player.strideClock:0;
+  const targetX=movementState==='run' ? Math.sin(TAU*stride/pace)*.044 : 0;
+  const targetY=airborne ? -.025 : 0;
+  // Short integration steps keep the damped response stable at low frame rates.
+  const steps=Math.max(1,Math.ceil(dt*120)), step=dt/steps;
+  for(let i=0;i<steps;i++){
+    iriaChest.vx+=(460*(targetX-iriaChest.x)-21*iriaChest.vx)*step;
+    iriaChest.vy+=(330*(targetY-iriaChest.y)-14*iriaChest.vy)*step;
+    iriaChest.x+=iriaChest.vx*step;
+    iriaChest.y+=iriaChest.vy*step;
+  }
+}
+
 function drawPlayer() {
   const position = view([player.x,player.y,player.z]);
   const [x,y] = project(position);
   const pixels = camera.focal/position[2]/spriteScale;
   const cameraAngle = turn(camera.theta-player.facing)/RAD;
   const angle = Math.round(cameraAngle)%360;
-  const pose = activeWarrior()?.sample(cameraAngle) ?? sampleIriaPreview(cameraAngle);
-  if (pose) {
+  const sampled = activeWarrior()?.sample(cameraAngle) ?? sampleIriaPreview(cameraAngle);
+  if (sampled) {
+    const dx=Math.round(iriaChest.x*sampled.pixelsPerUnit*Math.cos(cameraAngle*RAD));
+    const dy=Math.round(iriaChest.y*sampled.pixelsPerUnit);
+    const pose=deformIriaChest(sampled,dx,dy);
     const [left,top] = pose.offset;
     const [, , w,h] = pose.rect;
     const scale = camera.focal/position[2]/pose.pixelsPerUnit;
@@ -827,6 +863,7 @@ function updateWarriorControls() {
 function selectCharacter() {
   if (!Object.hasOwn(actors,character.value)) return;
   player.actor=character.value;
+  resetIriaChest();
   activeWarrior()?.reset();
   if (player.actor==='exploradora') {
     for (const clip of warriorPreviews.values()) clip.reset();
@@ -875,6 +912,7 @@ duel.ready.then(()=>{
 });
 function resetPlayer(){
   resetInput();
+  resetIriaChest();
   Object.assign(player,{
     x:arena.x,z:arena.z,y:0,vx:0,vy:0,vz:0,
     facing:Math.PI,state:'idle',clock:0,jumpClock:0,landingClock:0,
@@ -1017,17 +1055,20 @@ function simulate(dt) {
   }
   jumpRequested=false;
   player.landingClock=Math.max(0,player.landingClock-dt);
+  let impactSpeed=0;
   if (player.y>0 || player.vy>0) {
     player.y=Math.max(0,player.y+player.vy*dt-8.35*dt*dt);
     player.vy-=16.7*dt;
     player.jumpClock+=dt;
     if (player.y===0) {
+      impactSpeed=-player.vy;
       player.vy=0;
-      player.landingClock=.12;
+      player.landingClock=player.actor==='exploradora' ? .19 : .12;
     }
   }
   const velocity=Math.hypot(player.vx,player.vz);
   const movementState=player.y>0 ? 'jump' : velocity>3.15 ? 'run' : velocity>.14 ? 'walk' : 'idle';
+  updateIriaChest(dt,movementState,impactSpeed);
   const state=striking ? 'attack' : movementState;
   duel.tick(dt,striking ? strikeTime : null);
   orcEncounter.tick(dt,striking ? strikeTime : null);
