@@ -280,7 +280,7 @@ function model(actor, action, frame) {
 }
 
 function rasterTriangle(bytes, depth, stride, height, [ax, ay, az], [bx, by, bz], [cx, cy, cz],
-  color, lightA, lightB=lightA, lightC=lightA) {
+  color, lightA, lightB=lightA, lightC=lightA, manga=false) {
   const determinant = (by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
   if(determinant > -.001) return;
   const minX = Math.max(0, Math.floor(Math.min(ax,bx,cx)));
@@ -300,11 +300,18 @@ function rasterTriangle(bytes, depth, stride, height, [ax, ay, az], [bx, by, bz]
       if(z<=depth[i]) continue;
       depth[i]=z;
       const tone=lightC+(lightA-lightC)*u+(lightB-lightC)*v;
-      const light=Math.round(tone*42)/42;
       const pixel=i*4;
-      bytes[pixel]=r*light;
-      bytes[pixel+1]=g*light;
-      bytes[pixel+2]=b*light;
+      if (manga) {
+        const light=tone<.90 ? .75 : tone<1.035 ? 1.0 : tone<1.16 ? 1.17 : 1.28;
+        bytes[pixel]=r*light+(light<1?8:3);
+        bytes[pixel+1]=g*light+(light<1?-4:5);
+        bytes[pixel+2]=b*light+(light<1?14:7);
+      } else {
+        const light=Math.round(tone*42)/42;
+        bytes[pixel]=r*light;
+        bytes[pixel+1]=g*light;
+        bytes[pixel+2]=b*light;
+      }
       bytes[pixel+3]=255;
     }
   }
@@ -328,6 +335,7 @@ function pose(actor,action,frame) {
 function spriteFrame(actor, action, frame, angle) {
   const stride=spriteSize(action,actor);
   const isOrc=Object.hasOwn(orcTypes,actor);
+  const manga=actor==='selena';
   const size=isOrc ? orcSpriteScale : actor==='selena' ? selenaRaster.scale : spriteScale;
   const foot=isOrc ? orcSpriteFoot : actor==='selena' ? selenaRaster.foot : spriteFoot;
   const height=isOrc ? orcSpriteHeight : spriteCanvasHeight(actor);
@@ -346,19 +354,26 @@ function spriteFrame(actor, action, frame, angle) {
       const p=projected[a],q=projected[b],r=projected[c],t=projected[d];
       const la=vertexLight?.[a]??light, lb=vertexLight?.[b]??light;
       const lc=vertexLight?.[c]??light, ld=vertexLight?.[d]??light;
-      rasterTriangle(data,depth,stride,height,p,q,r,color,la,lb,lc);
-      rasterTriangle(data,depth,stride,height,p,r,t,color,la,lc,ld);
+      rasterTriangle(data,depth,stride,height,p,q,r,color,la,lb,lc,manga);
+      rasterTriangle(data,depth,stride,height,p,r,t,color,la,lc,ld,manga);
     }
   }
   for(let y=1;y<height-1;y++){
     for(let x=1;x<stride-1;x++){
       const i=y*stride+x;
-      if(depth[i]!==-Infinity) continue;
+      if(depth[i]!==-Infinity) {
+        if (manga && Math.max(depth[i-1],depth[i+1],depth[i-stride],depth[i+stride])-depth[i]>.14) {
+          data[i*4]=Math.round(data[i*4]*.55+12);
+          data[i*4+1]=Math.round(data[i*4+1]*.46+8);
+          data[i*4+2]=Math.round(data[i*4+2]*.59+18);
+        }
+        continue;
+      }
       if(depth[i-1]===-Infinity && depth[i+1]===-Infinity &&
          depth[i-stride]===-Infinity && depth[i+stride]===-Infinity) continue;
-      data[i*4]=36;
-      data[i*4+1]=29;
-      data[i*4+2]=28;
+      data[i*4]=manga?29:36;
+      data[i*4+1]=manga?21:29;
+      data[i*4+2]=manga?47:28;
       data[i*4+3]=255;
     }
   }
@@ -558,8 +573,8 @@ function preloadSelena(){
     selenaAtlases.set(action,null);
     const root=new URL(`./characters/selena-${action}`,document.baseURI);
     const image=new Image();
-    image.src=`${root.href}.webp`;
-    const layout=fetch(`${root.href}.json`).then(response=>{
+    image.src=`${root.href}.webp?v=2`;
+    const layout=fetch(`${root.href}.json?v=2`).then(response=>{
       if(!response.ok)throw new Error('Missing Selena frame layout');
       return response.json();
     });

@@ -1,9 +1,9 @@
 'use strict';
 
-const selenaFrames = Object.freeze({idle:24,walk:24,run:24,jump:32,attack:32});
+const selenaFrames = Object.freeze({idle:32,walk:32,run:32,jump:40,attack:40});
 const selenaDirections = 16;
-const selenaJumpFrames = 25;
-const selenaLandingDuration = .23;
+const selenaJumpFrames = 31;
+const selenaLandingDuration = .26;
 const selenaRaster = {scale:120,foot:325,height:366};
 
 function sculptSelena(action,frame,{box,segment,shaped,strip,sculpt,basis}){
@@ -21,20 +21,23 @@ function sculptSelena(action,frame,{box,segment,shaped,strip,sculpt,basis}){
   const slash=Math.sin(attack*TAU);
   const breath=action==='idle'?Math.sin(phase):0;
   const sway=Math.sin(phase)*gait;
-  const hipX=.046*sway+.024*breath;
+  const hipX=.060*sway+.030*breath;
   const hipY=.93+.033*gait*Math.cos(phase*2)-.12*brace-.09*tuck-.063*wind;
-  const roll=.108*sway+.055*breath-.17*slash;
+  const roll=.125*sway+.055*breath-.17*slash;
   const twist=-.17*sway+.12*breath-.73*slash;
   const lean=.08*gait+.15*tuck+.22*brace+.12*wind;
-  const skin=0xa96056, warmSkin=0xbb7667, shadowSkin=0x8c4c48;
-  const silk=0x236363, satin=0x388882, dark=0x242336;
+  const skin=0xb87569, warmSkin=0xd4917e, shadowSkin=0x96536a;
+  const silk=0x187883, satin=0x48a8a7, dark=0x28213d;
   const bronze=0xd49d60, gold=0xf5c579, jade=0x75dfc8;
-  const hair=0xbeb9d5, hairShadow=0x6a627f;
+  const hair=0xd3c6f1, hairShadow=0x7f6d9d;
   const identity=([x,y,z])=>[x,y,z];
   const torso=([x,y,z])=>{
+    const upper=Math.max(0,y-.20);
+    const follow=(.049*Math.sin(phase-.85)*gait+.021*breath)*upper;
+    const recoil=(.061*Math.sin(flight*Math.PI*2)-.168*brace+.048*slash)*upper;
     const angle=twist*(.35+y*.95);
     const width=x*Math.cos(angle)+z*Math.sin(angle);
-    return [hipX+width*Math.cos(roll)-y*Math.sin(roll),hipY+width*Math.sin(roll)+y*Math.cos(roll),
+    return [hipX+follow+width*Math.cos(roll)-y*Math.sin(roll),hipY+recoil+width*Math.sin(roll)+y*Math.cos(roll),
       z*Math.cos(angle)-x*Math.sin(angle)+lean*y];
   };
   shaped([[-.10,.176,.129],[-.045,.233,.162],[.045,.224,.165],
@@ -117,7 +120,7 @@ function sculptSelena(action,frame,{box,segment,shaped,strip,sculpt,basis}){
 
   shaped([[.548,.067,.072],[.65,.066,.059],[.68,.083,.073]],warmSkin,torso);
   shaped([[.585,.067,.073],[.609,.067,.074]],bronze,torso);
-  const head=([x,y,z])=>torso([x+.019*breath-x*tuck*.05,y+.662,z+.028]);
+  const head=([x,y,z])=>torso([1.10*x+.019*breath-x*tuck*.05,y+.662,z+.028]);
   shaped([[-.038,.052,.063,.029],[.015,.082,.08,.019],[.068,.103,.096,.007],
     [.126,.108,.096],[.184,.095,.086],[.218,.060,.062]],warmSkin,head,undefined,24);
   sculpt(0,.079,.094,.019,.049,.034,warmSkin,head);
@@ -125,14 +128,25 @@ function sculptSelena(action,frame,{box,segment,shaped,strip,sculpt,basis}){
   shaped([[.071,.11,.102,-.019],[.148,.116,.109,-.013],[.21,.098,.091],
     [.241,.054,.055],[.249,.012,.015]],hair,head,(a,r)=>r===0?.077*Math.max(0,Math.sin(a)):0,22);
   for(const side of [-1,1]){
-    box(side*.052,.099,.098,.048,.017,.010,dark,head);
-    box(side*.050,.100,.105,.026,.008,.008,jade,head);
-    strip([[side*.028,.125,.101],[side*.07,.134,.093],[side*.091,.136,.083]],
-      .012,hairShadow,head);
+    const rim=[side*.054,.109,.098];
+    sculpt(...rim,.035,.020,.013,dark,head);
+    sculpt(side*.053,.106,.106,.029,.015,.008,0xffeee0,head);
+    sculpt(side*.050,.108,.115,.013,.017,.006,0x297a84,head);
+    sculpt(side*.050,.108,.120,.006,.012,.005,0x222033,head);
+    sculpt(side*.044,.115,.124,.005,.006,.004,0xffffff,head);
+    strip([[side*.023,.113,.108],[side*.055,.125,.111],[side*.087,.116,.100],
+      [side*.093,.123,.090]],.011,dark,head);
+    strip([[side*.028,.144,.097],[side*.064,.151,.093],[side*.093,.147,.079]],
+      .011,hairShadow,head);
+    strip([[side*.069,.079,.095],[side*.086,.083,.086]],.011,0xd97579,head);
     sculpt(side*.101,.057,.001,.025,.044,.025,skin,head);
     sculpt(side*.115,.010,.022,.015,.037,.014,gold,head);
-    strip([[side*.052,.225,.053],[side*.092,.183,.076],[side*.107,.119,.068],
-      [side*.111,.073,.065]],.026,hair,head);
+    strip([[side*.029,.235,.061],[side*.077,.196,.094],[side*.107,.124,.078],
+      [side*.116,.065,.060]],.031,hair,head);
+    strip([[side*.044,.222,.079],[side*.083,.189,.108],[side*.106,.146,.094]],
+      .011,0xffedff,head);
+    strip([[side*.086,.212,.048],[side*.118,.174,.017],[side*.126,.093,-.012]],
+      .022,hairShadow,head);
   }
   strip([[-.092,.147,.067],[0,.193,.112],[.094,.147,.062]],.014,bronze,head);
   sculpt(0,.185,.117,.015,.029,.012,jade,head);

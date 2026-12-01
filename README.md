@@ -6,7 +6,7 @@ Prem **Duel** per enfrontar-te al Cavaller de Cendra a la sala dels penons. El c
 
 A l’armeria i a la biblioteca t’esperen un orc destraler i un orc saquejador. Els destralers són més resistents i cada cop de destral et treu 24 punts de vida. Els saquejadors es mouen més de pressa i cada tall et treu 15 punts. El senyal damunt del cap indica que preparen un atac. Si et quedes sense vida, pots tornar a començar a la sala dels penons.
 
-La Selena és una guerrera adulta amb els cabells argentats, roba turquesa i una espasa corba. Té 24 fotogrames per vista per al repòs, la caminada i la cursa, i 32 per al salt i l’espasada. Els atles de partida cobreixen 16 angles. El salt incorpora set fotogrames d’aterratge.
+La Selena és una guerrera adulta amb els cabells argentats, roba turquesa i una espasa corba. Els sprites 2D tenen un acabat manga amb contorn fosc i ombres en blocs. Té 32 fotogrames per vista per al repòs, la caminada i la cursa, i 40 per al salt i l’espasada. Els atles de partida cobreixen 16 angles. El salt incorpora nou fotogrames d’aterratge.
 
 ## Controls
 
