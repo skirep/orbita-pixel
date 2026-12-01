@@ -15,6 +15,9 @@ const attackWidth = 480;
 const spriteHeight = 384;
 const spriteScale = 144;
 const spriteFoot = 322;
+const orcSpriteScale = 132;
+const orcSpriteFoot = 382;
+const orcSpriteHeight = 432;
 const attackDuration = .57;
 const actors = {explorador: 'Dàmar', exploradora: 'Iria'};
 const spriteSize = action => action === 'attack' ? attackWidth : spriteWidth;
@@ -121,6 +124,10 @@ function model(actor, action, frame) {
       return [ry*Math.sin(a),rx*Math.cos(a),rz*Math.cos(a)];
     });
     shaped(rings,color,([px,py,pz])=>transform([px+x,py+y,pz+z]),undefined,12);
+  }
+  if (Object.hasOwn(orcTypes,actor)) {
+    sculptOrc(actor,action,frame,{box,segment,shaped,strip,sculpt});
+    return boxes;
   }
   const duelist=actor==='exploradora';
   const phase=frame*TAU/frameCounts[action];
@@ -265,14 +272,14 @@ function model(actor, action, frame) {
   return boxes;
 }
 
-function rasterTriangle(bytes, depth, stride, [ax, ay, az], [bx, by, bz], [cx, cy, cz],
+function rasterTriangle(bytes, depth, stride, height, [ax, ay, az], [bx, by, bz], [cx, cy, cz],
   color, lightA, lightB=lightA, lightC=lightA) {
   const determinant = (by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
   if(determinant > -.001) return;
   const minX = Math.max(0, Math.floor(Math.min(ax,bx,cx)));
   const maxX = Math.min(stride-1, Math.ceil(Math.max(ax,bx,cx)));
   const minY = Math.max(0, Math.floor(Math.min(ay,by,cy)));
-  const maxY = Math.min(spriteHeight-1, Math.ceil(Math.max(ay,by,cy)));
+  const maxY = Math.min(height-1, Math.ceil(Math.max(ay,by,cy)));
   const ux=(by-cy)/determinant, uy=(cx-bx)/determinant;
   const vx=(cy-ay)/determinant, vy=(ax-cx)/determinant;
   const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
@@ -313,26 +320,30 @@ function pose(actor,action,frame) {
 
 function spriteFrame(actor, action, frame, angle) {
   const stride=spriteSize(action);
+  const isOrc=Object.hasOwn(orcTypes,actor);
+  const size=isOrc ? orcSpriteScale : spriteScale;
+  const foot=isOrc ? orcSpriteFoot : spriteFoot;
+  const height=isOrc ? orcSpriteHeight : spriteHeight;
   const a=angle*RAD;
   const sin=Math.sin(a), cos=Math.cos(a);
-  const image=new ImageData(stride,spriteHeight);
+  const image=new ImageData(stride,height);
   const {data}=image;
-  const depth=new Float32Array(stride*spriteHeight).fill(-Infinity);
+  const depth=new Float32Array(stride*height).fill(-Infinity);
   for(const {color,points,surfaces,vertexLight} of pose(actor,action,frame)){
     const projected=points.map(([x,y,z])=>{
       const forward=x*sin+z*cos;
-      return [stride/2+(x*cos-z*sin)*spriteScale,
-        spriteFoot-(y*cosPitch-forward*sinPitch)*spriteScale,forward*cosPitch+y*sinPitch];
+      return [stride/2+(x*cos-z*sin)*size,
+        foot-(y*cosPitch-forward*sinPitch)*size,forward*cosPitch+y*sinPitch];
     });
     for(const {indices:[a,b,c,d],light} of surfaces){
       const p=projected[a],q=projected[b],r=projected[c],t=projected[d];
       const la=vertexLight?.[a]??light, lb=vertexLight?.[b]??light;
       const lc=vertexLight?.[c]??light, ld=vertexLight?.[d]??light;
-      rasterTriangle(data,depth,stride,p,q,r,color,la,lb,lc);
-      rasterTriangle(data,depth,stride,p,r,t,color,la,lc,ld);
+      rasterTriangle(data,depth,stride,height,p,q,r,color,la,lb,lc);
+      rasterTriangle(data,depth,stride,height,p,r,t,color,la,lc,ld);
     }
   }
-  for(let y=1;y<spriteHeight-1;y++){
+  for(let y=1;y<height-1;y++){
     for(let x=1;x<stride-1;x++){
       const i=y*stride+x;
       if(depth[i]!==-Infinity) continue;
@@ -356,26 +367,30 @@ function sprite(actor, action, frame, angle) {
     return hit;
   }
   const surface = document.createElement('canvas');
-  surface.width = spriteSize(action);
-  surface.height = spriteHeight;
-  surface.getContext('2d').putImageData(spriteFrame(actor,action,frame,angle),0,0);
+  const frameImage=spriteFrame(actor,action,frame,angle);
+  surface.width = frameImage.width;
+  surface.height = frameImage.height;
+  surface.getContext('2d').putImageData(frameImage,0,0);
   if (sprites.size >= 64) sprites.delete(sprites.keys().next().value);
   sprites.set(key,surface);
   return surface;
 }
 
-const player = {x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,landingClock:0,strideClock:0,attackClock:attackDuration,actor:'explorador'};
+const player = {health:100,hurt:0,fallen:0,x:0,z:0,y:0,vy:0,vx:0,vz:0,facing:0,state:'idle',clock:0,jumpClock:0,landingClock:0,strideClock:0,attackClock:attackDuration,actor:'explorador'};
 const camera = {x:0,y:0,z:0,theta:.63,distance:5.2,zoom:5.2,focal:1};
 const duelButton = document.querySelector('#duel');
 const duelPanel = document.querySelector('#duelPanel');
 const duelStatus = document.querySelector('#duelStatus');
 const playerHealth = document.querySelector('#playerHealth');
 const knightHealth = document.querySelector('#knightHealth');
+const defeatPanel = document.querySelector('#defeat');
+const defeatMessage = document.querySelector('#defeatMessage');
+const retryButton = document.querySelector('#retry');
 const arena = castle.zoneAt(player.x,player.z);
-const duel = createAshKnight({arena, player, walkable:castle.walkable,
-  onFightChange({phase, health, vitality, active}) {
+const orcEncounter = createOrcEncounter({player, zoneAt:castle.zoneAt, walkable:castle.walkable, receiveDamage});
+const duel = createAshKnight({arena, player, walkable:castle.walkable, receiveDamage,
+  onFightChange({phase, health, active}) {
     duelPanel.hidden = !active;
-    playerHealth.value = vitality;
     knightHealth.value = health;
     const message = {
       windup:'Prepara una estocada!',
@@ -385,6 +400,24 @@ const duel = createAshKnight({arena, player, walkable:castle.walkable,
     if (duelStatus.textContent !== message) duelStatus.textContent = message;
   }
 });
+function receiveDamage(amount,attacker) {
+  if (!player.health || player.hurt>0) return player.health;
+  player.health=Math.max(0,player.health-amount);
+  player.hurt=.43;
+  playerHealth.value=player.health;
+  if (!player.health) {
+    player.state='idle';
+    player.y=player.vy=0;
+    player.attackClock=attackDuration;
+    defeatMessage.textContent=`T’ha derrotat: ${attacker}.`;
+    defeatPanel.hidden=false;
+    duelButton.disabled=true;
+    resetInput();
+    retryButton.focus({preventScroll:true});
+  }
+  return player.health;
+}
+
 let sinCam, cosCam, centerX, centerY;
 
 
@@ -511,7 +544,6 @@ function drawShadow(actor) {
 }
 
 function drawPlayer() {
-  drawShadow(player);
   const position = view([player.x,player.y,player.z]);
   const [x,y] = project(position);
   const pixels = camera.focal/position[2]/spriteScale;
@@ -571,17 +603,117 @@ function drawKnight(position) {
   }
 }
 
-function drawActors() {
-  const knight = duel.knight;
-  const position = view([knight.x,0,knight.z]);
-  const showKnight = position[2] >= near && duel.visibleFrom(camera.x,camera.z);
-  const knightInFront = position[2] < view([player.x,0,player.z])[2];
-  if (showKnight && !knightInFront) drawKnight(position);
-  drawPlayer();
-  if (showKnight && knightInFront) drawKnight(position);
+const orcSheets=Object.fromEntries(Object.keys(orcTypes).map(type=>{
+  const image=new Image();
+  image.src=new URL(`./enemies/orc-${type}.webp`,document.baseURI).href;
+  return [type,image];
+}));
+const orcTile={width:176,height:246,foot:222,scale:75.24};
 
-  const impact = duel.impact;
-  if (!impact || !duel.visibleFrom(camera.x,camera.z)) return;
+function drawOrc(orc,position) {
+  if (orc.phase!=='fallen') drawShadow(orc);
+  const type=orcTypes[orc.type];
+  const relative=Math.atan2(camera.x-orc.x,camera.z-orc.z)-orc.facing;
+  const direction=Math.round(turn(relative)/TAU*16)%16;
+  let action='idle', frameIndex=0, row=0;
+  if (orc.phase==='walk') {
+    action='walk';
+    frameIndex=Math.floor(orc.stride*5)%4;
+    row=1+frameIndex;
+  }
+  if (orc.phase==='windup' || orc.phase==='strike' || orc.phase==='recover') {
+    action='attack';
+    frameIndex=orc.phase==='windup' ? Math.min(2,Math.floor(orc.age/type.windup*3)) :
+      orc.phase==='strike' ? 3+Math.min(1,Math.floor(orc.age/.11*2)) :
+      Math.min(7,5+Math.floor(orc.age/type.recovery*8));
+    row=5+frameIndex;
+    if (frameIndex===7) {
+      action='idle';
+      frameIndex=row=0;
+    }
+  }
+  const image=orcSheets[orc.type];
+  const [x,y]=project(position), unit=camera.focal/position[2];
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  if (orc.phase==='fallen') ctx.rotate(-1.54*Math.min(1,orc.age/.42));
+  if (orc.phase==='hurt') {
+    ctx.rotate(.17*Math.sin(orc.age/.24*Math.PI));
+    if (orc.age<.14) ctx.filter='brightness(1.7)';
+  }
+  ctx.imageSmoothingEnabled=false;
+  if (image.complete && image.naturalWidth) {
+    const {width:w,height:h,foot,scale:pixelsPerUnit}=orcTile;
+    const scale=unit/pixelsPerUnit;
+    ctx.drawImage(image,direction*w,row*h,w,h,-w*scale/2,-foot*scale,w*scale,h*scale);
+  } else {
+    const procedural=sprite(orc.type,action,orcAnimationFrames[action][frameIndex],direction*22.5);
+    const scale=unit/orcSpriteScale;
+    ctx.drawImage(procedural,-procedural.width*scale/2,-orcSpriteFoot*scale,procedural.width*scale,procedural.height*scale);
+  }
+  ctx.restore();
+  if ((orc.phase==='hurt' || orc.phase==='fallen') && orc.age<.24) {
+    drawHitSparks({x:orc.x,y:1.04,z:orc.z,time:orc.age,color:type.color});
+  }
+  if (!orc.health || (orc.health===type.health && orc.phase!=='windup')) return;
+  const markerY=y-unit*(orc.type==='butcher'?2.31:2.08);
+  const w=Math.min(64,unit*.62);
+  ctx.fillStyle='#241d24e8';
+  ctx.fillRect(x-w/2-1,markerY-1,w+2,6);
+  ctx.fillStyle=type.color;
+  ctx.fillRect(x-w/2,markerY,w*orc.health/type.health,4);
+  if (orc.phase==='windup') {
+    ctx.beginPath();
+    ctx.moveTo(x,markerY-16);
+    ctx.lineTo(x+5,markerY-10);
+    ctx.lineTo(x,markerY-5);
+    ctx.lineTo(x-5,markerY-10);
+    ctx.fill();
+  }
+}
+
+function drawActors() {
+  const playerPosition=view([player.x,player.y,player.z]);
+  const actors=[{depth:playerPosition[2],draw(){
+    drawShadow(player);
+    if (player.health) {
+      drawPlayer();
+      return;
+    }
+    const [x,y]=project(playerPosition);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(1.54*Math.min(1,player.fallen/.48));
+    ctx.translate(-x,-y);
+    drawPlayer();
+    ctx.restore();
+  }}];
+  const knight=duel.knight;
+  const knightPosition=view([knight.x,0,knight.z]);
+  const showKnight=knightPosition[2]>=near && duel.visibleFrom(camera.x,camera.z);
+  if (showKnight) actors.push({depth:knightPosition[2],draw:()=>drawKnight(knightPosition)});
+  for (const orc of orcEncounter.orcs) {
+    const position=view([orc.x,0,orc.z]);
+    if (position[2]>=near && orcEncounter.visibleFrom(camera.x,camera.z,orc)) {
+      actors.push({depth:position[2],draw:()=>drawOrc(orc,position)});
+    }
+  }
+  actors.sort((a,b)=>b.depth-a.depth);
+  actors.forEach(actor=>actor.draw());
+
+  const impact=duel.impact;
+  if (impact && showKnight) drawHitSparks(impact);
+  if (player.hurt>0) {
+    const red=player.hurt/.43*.28;
+    const glow=ctx.createRadialGradient(width/2,height/2,height*.21,width/2,height/2,Math.hypot(width,height)*.46);
+    glow.addColorStop(0,'rgba(182,33,23,0)');
+    glow.addColorStop(1,`rgba(182,33,23,${red})`);
+    ctx.fillStyle=glow;
+    ctx.fillRect(0,0,width,height);
+  }
+}
+
+function drawHitSparks(impact) {
   const point = view([impact.x,impact.y,impact.z]);
   if (point[2] < near) return;
   const [x,y] = project(point);
@@ -734,12 +866,14 @@ function resetInput() {
   jumpRequested=attackRequested=false;
   drag=null;
 }
+let duelAvailable=false;
 duel.ready.then(()=>{
-  duelButton.disabled=false;
+  duelAvailable=true;
+  duelButton.disabled=!player.health;
 }).catch(()=>{
   duelButton.textContent='Duel no disponible';
 });
-duelButton.addEventListener('click',()=>{
+function resetPlayer(){
   resetInput();
   Object.assign(player,{
     x:arena.x,z:arena.z,y:0,vx:0,vy:0,vz:0,
@@ -747,9 +881,26 @@ duelButton.addEventListener('click',()=>{
     strideClock:0,attackClock:attackDuration
   });
   activeWarrior()?.reset();
+}
+duelButton.addEventListener('click',()=>{
+  if (!player.health) return;
+  resetPlayer();
   camera.theta=.30;
   duel.reset(true);
   duelButton.textContent='Reinicia el duel';
+  canvas.focus({preventScroll:true});
+});
+retryButton.addEventListener('click',()=>{
+  Object.assign(player,{health:100,hurt:0,fallen:0});
+  playerHealth.value=player.health;
+  defeatPanel.hidden=true;
+  resetPlayer();
+  player.facing=0;
+  camera.theta=.63;
+  duel.reset(false);
+  duelButton.disabled=!duelAvailable;
+  if (duelAvailable) duelButton.textContent='Duel';
+  orcEncounter.reset();
   canvas.focus({preventScroll:true});
 });
 addEventListener('blur',resetInput);
@@ -810,6 +961,11 @@ canvas.addEventListener('wheel',event=>{
 },{passive:false});
 
 function simulate(dt) {
+  player.hurt=Math.max(0,player.hurt-dt);
+  if (!player.health) {
+    player.fallen+=dt;
+    return;
+  }
   const down=(...codes)=>Number(codes.some(code=>keys.has(code)));
   camera.theta=turn(camera.theta+(orbit.input.x*2.5+down('KeyE')*1.9-down('KeyQ')*1.9)*dt);
   camera.zoom=clamp(camera.zoom+orbit.input.y*3.2*dt,3.6,8.3);
@@ -821,7 +977,8 @@ function simulate(dt) {
   const packedWarrior=activeWarrior();
   if(attackRequested) {
     if (player.y===0 && (packedWarrior ? !packedWarrior.attacking : player.attackClock>=attackDuration)) {
-      player.facing=duel.playerAim();
+      const target=orcEncounter.target();
+      player.facing=target ? Math.atan2(target.x-player.x,target.z-player.z) : duel.playerAim();
     }
     if(packedWarrior) packedWarrior.attack(warriorCombo.value);
     else if(player.attackClock>=attackDuration) player.attackClock=0;
@@ -838,8 +995,8 @@ function simulate(dt) {
   player.vx=approach(player.vx,dx*speed,momentum,dt);
   player.vz=approach(player.vz,dz*speed,momentum,dt);
   const nextX=player.x+player.vx*dt,nextZ=player.z+player.vz*dt;
-  if(castle.walkable(nextX,player.z,1.4) && !duel.blocks(nextX,player.z))player.x=nextX;
-  if(castle.walkable(player.x,nextZ,1.4) && !duel.blocks(player.x,nextZ))player.z=nextZ;
+  if(castle.walkable(nextX,player.z,1.4) && !duel.blocks(nextX,player.z) && !orcEncounter.blocks(nextX,player.z))player.x=nextX;
+  if(castle.walkable(player.x,nextZ,1.4) && !duel.blocks(player.x,nextZ) && !orcEncounter.blocks(player.x,nextZ))player.z=nextZ;
   if(player.x!==nextX) player.vx=0;
   if(player.z!==nextZ) player.vz=0;
   if (speed && (!striking || strikeTime<.15)) {
@@ -873,6 +1030,11 @@ function simulate(dt) {
   const movementState=player.y>0 ? 'jump' : velocity>3.15 ? 'run' : velocity>.14 ? 'walk' : 'idle';
   const state=striking ? 'attack' : movementState;
   duel.tick(dt,striking ? strikeTime : null);
+  orcEncounter.tick(dt,striking ? strikeTime : null);
+  if (!player.health) {
+    packedWarrior?.reset();
+    return;
+  }
   packedWarrior?.tick(dt,movementState,player.jumpClock/(2*6.1/16.7));
   if (state!==player.state) {
     player.clock=0;

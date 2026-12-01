@@ -4,6 +4,8 @@ Un castell medieval de quatre sales de Dejoco Arts amb sprites 2D pixel art i un
 
 Prem **Duel** per enfrontar-te al Cavaller de Cendra a la sala dels penons. El cavaller s’acosta, avisa abans de l’estocada i queda exposat mentre recupera la guàrdia. Pots esquivar-lo saltant o sortint de l’abast. El duel es pot reiniciar amb el mateix botó.
 
+A l’armeria i a la biblioteca t’esperen un orc destraler i un orc saquejador. Els destralers són més resistents i cada cop de destral et treu 24 punts de vida. Els saquejadors es mouen més de pressa i cada tall et treu 15 punts. El senyal damunt del cap indica que preparen un atac. Si et quedes sense vida, pots tornar a començar a la sala dels penons.
+
 ## Controls
 
 | Acció | Pantalla tàctil | Teclat i ratolí |

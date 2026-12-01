@@ -33,10 +33,18 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
 #duel{border-color:#f6b47185}
 #duel:disabled{opacity:.55;cursor:default}
 #duelPanel{position:absolute;top:118px;left:50%;width:min(380px,calc(100% - 28px));transform:translateX(-50%);padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#111b20e8}
-.duel-bars{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duel-bars{display:grid;grid-template-columns:1fr;gap:14px}
 .duel-bars label{display:grid;gap:4px;letter-spacing:.045em}
 .duel-bars progress{width:100%;height:8px;accent-color:#e4b47c}
 #knightHealth{accent-color:#9cbbff}
+.life{margin-top:8px;display:grid;grid-template-columns:auto minmax(72px,102px);gap:7px;align-items:center;justify-content:end;color:#f6e2c3}
+.life progress{width:100%;height:8px;accent-color:#dd7260}
+#defeat{position:absolute;inset:0;display:grid;place-items:center;background:#16101873;z-index:2;pointer-events:auto}
+#defeat[hidden]{display:none}
+#defeat article{padding:21px 26px;background:#1a2226f2;text-align:center;border:1px solid #e6a18477;border-radius:12px}
+#defeat h2{margin:0;color:#ffb598}
+#defeat p{margin:8px 0 15px}
+
 #duelStatus{display:block;color:#ffca91;font:600 12px/1.3 system-ui,sans-serif}
 #duelStatus:not(:empty){margin-top:7px}
 #scene:focus{outline:none}
@@ -62,14 +70,21 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
         <button id="openSprites" type="button">Sprites</button>
         <button id="duel" type="button" disabled>Duel</button>
       </div>
+      <label class="life">Vida <progress id="playerHealth" max="100" value="100"></progress></label>
     </div>
   </header>
   <div id="duelPanel" hidden>
     <div class="duel-bars">
-      <label>Vida del jugador <progress id="playerHealth" max="100" value="100"></progress></label>
       <label>Cavaller de Cendra <progress id="knightHealth" max="100" value="100"></progress></label>
     </div>
     <output id="duelStatus" role="status"></output>
+  </div>
+  <div id="defeat" hidden>
+    <article aria-labelledby="defeatTitle">
+      <h2 id="defeatTitle">Has caigut</h2>
+      <p id="defeatMessage" role="status"></p>
+      <button id="retry" type="button">Torna a començar</button>
+    </article>
   </div>
   <div class="bottom">
     <div class="control"><div class="stick" id="move" aria-label="Joystick analògic de moviment"><div class="knob"></div></div><span class="caption">Moviment</span></div>
@@ -149,6 +164,7 @@ dialog{max-width:calc(100vw - 32px);border:1px solid #ab8567;border-radius:14px;
 <script src="./castle.js?v=3" defer></script>
 <script src="./female-warrior/warrior-sprites.js?v=3" defer></script>
 <script src="./enemies/ash-knight-frames.js?v=1" defer></script>
-<script src="./enemies/ash-knight.js?v=1" defer></script>
-<script src="./game.js?v=13" defer></script>
+<script src="./enemies/ash-knight.js?v=2" defer></script>
+<script src="./enemies/orcs.js?v=1" defer></script>
+<script src="./game.js?v=14" defer></script>
 </html>

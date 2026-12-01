@@ -1,6 +1,6 @@
 'use strict';
 
-function createAshKnight({arena, player, walkable, onFightChange}) {
+function createAshKnight({arena, player, walkable, receiveDamage, onFightChange}) {
   const maxHealth = 100;
   const windup = .56;
   const lunge = .20;
@@ -11,23 +11,23 @@ function createAshKnight({arena, player, walkable, onFightChange}) {
   const image = new Image();
   image.src = new URL('./enemies/ash-knight.webp', document.baseURI).href;
   const ready = image.decode();
-  let active, phase, elapsed, stride, health, vitality, lastSwing, playerHit, impact, strikeLanded;
+  let active, phase, elapsed, stride, health, lastSwing, playerHit, impact, strikeLanded;
 
   function reset(isActive) {
     Object.assign(knight, {x: arena.x + .26, z: arena.z - 3.45, facing: 0});
     active = isActive;
     phase = 'guard';
     elapsed = stride = lastSwing = 0;
-    health = vitality = maxHealth;
+    health = maxHealth;
     playerHit = strikeLanded = false;
     impact = null;
-    onFightChange({phase, health, vitality, active});
+    onFightChange({phase, health, active});
   }
 
   function enter(next) {
     phase = next;
     elapsed = 0;
-    onFightChange({phase, health, vitality, active});
+    onFightChange({phase, health, active});
   }
 
   function clearPath(x1, z1, x2, z2) {
@@ -119,13 +119,11 @@ function createAshKnight({arena, player, walkable, onFightChange}) {
         if (!strikeLanded && elapsed >= .09) {
           strikeLanded = true;
           if (distance <= reach && player.y < .68 && clear && withinArc(knight.facing, dx, dz, .60)) {
-            vitality = Math.max(0, vitality - 22);
-            hit(player, '#ff926b');
-            if (vitality === 0) {
+            if (receiveDamage(22, 'Cavaller de Cendra') === 0) {
               enter('lost');
               break;
             }
-            onFightChange({phase, health, vitality, active});
+            onFightChange({phase, health, active});
           }
         }
         if (elapsed >= lunge) enter('recover');
