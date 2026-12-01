@@ -1,10 +1,12 @@
 # Òrbita Pixel
 
-Un castell medieval de quatre sales de Dejoco Arts amb sprites 2D pixel art i una càmera orbital. Tria Dàmar, el sentinella, o Iria, la duelista amb el selector superior. Tots dos poden caminar, córrer, saltar i fer un tall amb l’espasa.
+Un castell medieval de quatre sales de Dejoco Arts amb sprites 2D pixel art i una càmera orbital. Tria Dàmar, Iria o Selena amb el selector superior. Tots tres poden caminar, córrer, saltar i atacar amb l’espasa.
 
 Prem **Duel** per enfrontar-te al Cavaller de Cendra a la sala dels penons. El cavaller s’acosta, avisa abans de l’estocada i queda exposat mentre recupera la guàrdia. Pots esquivar-lo saltant o sortint de l’abast. El duel es pot reiniciar amb el mateix botó.
 
 A l’armeria i a la biblioteca t’esperen un orc destraler i un orc saquejador. Els destralers són més resistents i cada cop de destral et treu 24 punts de vida. Els saquejadors es mouen més de pressa i cada tall et treu 15 punts. El senyal damunt del cap indica que preparen un atac. Si et quedes sense vida, pots tornar a començar a la sala dels penons.
+
+La Selena és una guerrera adulta amb els cabells argentats, roba turquesa i una espasa corba. Té 24 fotogrames per vista per al repòs, la caminada i la cursa, i 32 per al salt i l’espasada. Els atles de partida cobreixen 16 angles. El salt incorpora set fotogrames d’aterratge.
 
 ## Controls
 

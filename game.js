@@ -20,8 +20,10 @@ const orcSpriteFoot = 382;
 const orcSpriteHeight = 432;
 const attackDuration = .57;
 const iriaLandingDuration = .19;
-const actors = {explorador: 'Dàmar', exploradora: 'Iria'};
-const spriteSize = action => action === 'attack' ? attackWidth : spriteWidth;
+const actors = {explorador: 'Dàmar', exploradora: 'Iria', selena: 'Selena'};
+const actorFrameCounts = actor => actor==='selena' ? selenaFrames : frameCounts;
+const spriteSize = (action,actor) => actor==='selena' ? 480 : action==='attack' ? attackWidth : spriteWidth;
+const spriteCanvasHeight = actor => actor==='selena' ? selenaRaster.height : spriteHeight;
 const pitch = 0.22;
 const sinPitch = Math.sin(pitch);
 const cosPitch = Math.cos(pitch);
@@ -128,6 +130,10 @@ function model(actor, action, frame) {
   }
   if (Object.hasOwn(orcTypes,actor)) {
     sculptOrc(actor,action,frame,{box,segment,shaped,strip,sculpt});
+    return boxes;
+  }
+  if (actor==='selena') {
+    sculptSelena(action,frame,{box,segment,shaped,strip,sculpt,basis});
     return boxes;
   }
   const duelist=actor==='exploradora';
@@ -320,11 +326,11 @@ function pose(actor,action,frame) {
 }
 
 function spriteFrame(actor, action, frame, angle) {
-  const stride=spriteSize(action);
+  const stride=spriteSize(action,actor);
   const isOrc=Object.hasOwn(orcTypes,actor);
-  const size=isOrc ? orcSpriteScale : spriteScale;
-  const foot=isOrc ? orcSpriteFoot : spriteFoot;
-  const height=isOrc ? orcSpriteHeight : spriteHeight;
+  const size=isOrc ? orcSpriteScale : actor==='selena' ? selenaRaster.scale : spriteScale;
+  const foot=isOrc ? orcSpriteFoot : actor==='selena' ? selenaRaster.foot : spriteFoot;
+  const height=isOrc ? orcSpriteHeight : spriteCanvasHeight(actor);
   const a=angle*RAD;
   const sin=Math.sin(a), cos=Math.cos(a);
   const image=new ImageData(stride,height);
@@ -544,12 +550,36 @@ function drawShadow(actor) {
   ctx.restore();
 }
 
+const selenaAtlases=new Map();
+
+function preloadSelena(){
+  for(const action of Object.keys(selenaFrames)){
+    if(selenaAtlases.has(action))continue;
+    selenaAtlases.set(action,null);
+    const root=new URL(`./characters/selena-${action}`,document.baseURI);
+    const image=new Image();
+    image.src=`${root.href}.webp`;
+    const layout=fetch(`${root.href}.json`).then(response=>{
+      if(!response.ok)throw new Error('Missing Selena frame layout');
+      return response.json();
+    });
+    Promise.all([layout,image.decode()]).then(([{scale,frames}])=>{
+      if(Number.isFinite(scale) && scale>0 && frames?.length===selenaDirections*selenaFrames[action]){
+        selenaAtlases.set(action,{image,scale,frames});
+      }
+    }).catch(()=>{ /* The procedural renderer supplies the same poses. */ });
+  }
+}
+
 function drawPlayer() {
   const position = view([player.x,player.y,player.z]);
   const [x,y] = project(position);
-  const pixels = camera.focal/position[2]/spriteScale;
+  const selena=player.actor==='selena';
+  const foot=selena ? selenaRaster.foot : spriteFoot;
+  const pixels = camera.focal/position[2]/(selena ? selenaRaster.scale : spriteScale);
   const cameraAngle = turn(camera.theta-player.facing)/RAD;
-  const angle = Math.round(cameraAngle)%360;
+  const angleStep=360/(selena ? selenaDirections : 360);
+  const angle = Math.round(cameraAngle/angleStep)*angleStep%360;
   const pose = activeWarrior()?.sample(cameraAngle) ?? sampleIriaPreview(cameraAngle);
   if (pose) {
     const [left,top] = pose.offset;
@@ -561,18 +591,32 @@ function drawPlayer() {
     setTelemetry(WarriorSprites.names[pose.action] ?? names[pose.action],pose.angle);
     return;
   }
-  const state = player.state;
-  const count = frameCounts[state];
+  const landing=selena && player.y===0 && player.landingClock>0 && player.state!=='attack';
+  const state = landing ? 'jump' : player.state;
+  const count = actorFrameCounts(player.actor)[state];
+  const flightFrames=selena ? selenaJumpFrames : count;
   const pace = state==='run' ? .48 : state==='walk' ? .76 : 1.7;
   const frame = state==='attack'
     ? clamp(Math.floor((activeWarrior()?.attackTime ?? player.attackClock)/attackDuration*count),0,count-1)
+    : landing
+    ? flightFrames + clamp(Math.floor((1-player.landingClock/selenaLandingDuration)*(count-flightFrames)),0,count-flightFrames-1)
     : state==='jump'
-    ? clamp(Math.floor(player.jumpClock/.73*count),0,count-1)
-    : Math.floor(player.clock/pace*count)%count;
+    ? clamp(Math.floor(player.jumpClock/.73*flightFrames),0,flightFrames-1)
+    : Math.floor((selena && state!=='idle' ? player.strideClock : player.clock)/pace*count)%count;
   ctx.imageSmoothingEnabled=false;
+  const atlas=selena && selenaAtlases.get(state);
+  if(atlas){
+    const direction=Math.round(angle/angleStep)%selenaDirections;
+    const [sx,sy,w,h,left,top]=atlas.frames[direction*count+frame];
+    const scale=camera.focal/position[2]/atlas.scale;
+    ctx.drawImage(atlas.image,sx,sy,w,h,Math.round(x+left*scale),Math.round(y+top*scale),
+      Math.round(w*scale),Math.round(h*scale));
+    setTelemetry(names[state],angle);
+    return;
+  }
   const image=sprite(player.actor,state,frame,angle);
-  ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-spriteFoot*pixels),
-    Math.round(image.width*pixels),Math.round(spriteHeight*pixels));
+  ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-foot*pixels),
+    Math.round(image.width*pixels),Math.round(image.height*pixels));
   setTelemetry(names[state],angle);
 }
 
@@ -829,11 +873,13 @@ function updateWarriorControls() {
 function selectCharacter() {
   if (!Object.hasOwn(actors,character.value)) return;
   player.actor=character.value;
+  player.clock=player.strideClock=0;
   activeWarrior()?.reset();
   if (player.actor==='exploradora') {
     for (const clip of warriorPreviews.values()) clip.reset();
   }
   updateWarriorControls();
+  if (player.actor==='selena' && location.protocol!=='file:') preloadSelena();
   if (player.actor!=='exploradora' || location.protocol==='file:') return;
   if (!previewRequested) {
     previewRequested=true;
@@ -855,7 +901,9 @@ function selectCharacter() {
 }
 character.addEventListener('change',selectCharacter);
 warriorQuality.addEventListener('change',()=>activeWarrior()?.setQuality(warriorQuality.value));
-if(new URLSearchParams(location.search).get('character')==='iria') character.value='exploradora';
+const requestedCharacter=new URLSearchParams(location.search).get('character');
+if(requestedCharacter==='iria') character.value='exploradora';
+if(requestedCharacter==='selena') character.value='selena';
 selectCharacter();
 function resetInput() {
   keys.clear();
@@ -1025,7 +1073,8 @@ function simulate(dt) {
     player.jumpClock+=dt;
     if (player.y===0) {
       player.vy=0;
-      player.landingClock=player.actor==='exploradora' ? iriaLandingDuration : .12;
+      player.landingClock=player.actor==='exploradora' ? iriaLandingDuration :
+        player.actor==='selena' ? selenaLandingDuration : .12;
     }
   }
   const velocity=Math.hypot(player.vx,player.vz);
@@ -1137,8 +1186,9 @@ async function zipSheets(files) {
 exportButton.addEventListener('click',async()=>{
   const actor=player.actor;
   const action=animationSelect.value;
-  const count=frameCounts[action];
-  const stride=spriteSize(action);
+  const count=actorFrameCounts(actor)[action];
+  const stride=spriteSize(action,actor);
+  const frameHeight=spriteCanvasHeight(actor);
   const all=angles.value==='all';
   const starts=all ? Array.from({length:360/anglesPerSheet},(_,i)=>i*anglesPerSheet) : [Number(angles.value)];
   const sheet=document.createElement('canvas');
@@ -1156,12 +1206,12 @@ exportButton.addEventListener('click',async()=>{
     for(const start of starts) {
       for(let first=0;first<count;first+=framesPerSheet) {
         const last=Math.min(count,first+framesPerSheet);
-        sheet.height=(last-first)*spriteHeight;
+        sheet.height=(last-first)*frameHeight;
         for(let frame=first;frame<last;frame++) {
           signal.throwIfAborted();
           for(let column=0;column<anglesPerSheet;column++) {
             output.putImageData(spriteFrame(actor,action,frame,start+column),
-              column*stride,(frame-first)*spriteHeight);
+              column*stride,(frame-first)*frameHeight);
           }
           exportStatus.textContent=`Generant ${++completed} de ${total} files…`;
           await new Promise(requestAnimationFrame);
