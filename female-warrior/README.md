@@ -6,7 +6,7 @@ L'[estudi de gir](reference/iria-turnaround-study.webp) conté 16 il·lustracion
 
 Els fitxers de repòs es poden descarregar en dos lots amb els PNG originals de 512 × 512 i les seves variants: [vistes principals](preview/Iria-repos-prova.zip) i [vistes diagonals](preview/Iria-repos-diagonals.zip). L’atles del joc retalla només l’espai transparent. El visor compensa les diferències d’alçada de l’art i alinea els peus mantenint el punt de suport al terra.
 
-Els fitxers d’acció es publiquen en quatre ZIP: [caminar](preview/Iria-walk.zip), [córrer](preview/Iria-run.zip), [saltar](preview/Iria-jump.zip) i [espasada](preview/Iria-attack.zip). Cada paquet inclou els PNG RGBA de 512, 256 i 128 píxels, un atles WebP sense pèrdua i les metadades de cada fotograma. La partida ajusta el ritme del pas a la velocitat i sincronitza la posa de salt amb l’ascens, el descens i l’aterratge.
+Els fitxers d’acció es publiquen en quatre ZIP: [caminar](preview/Iria-walk.zip), [córrer](preview/Iria-run.zip), [saltar](preview/Iria-jump.zip) i [espasada](preview/Iria-attack.zip). Cada paquet inclou els PNG RGBA de 512, 256 i 128 píxels, un atles WebP sense pèrdua i les metadades de cada fotograma. Els dos atles que carrega la partida parteixen d’aquests originals i tenen 16 fotogrames complets de cursa i 20 de salt per vista. El ritme de la cursa segueix les passes, i el salt reparteix 15 posicions durant el vol i 5 durant l’aterratge.
 
 ## Fitxers mestres
 
