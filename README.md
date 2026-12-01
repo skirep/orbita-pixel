@@ -6,7 +6,7 @@ Prem **Duel** per enfrontar-te al Cavaller de Cendra a la sala dels penons. El c
 
 A l’armeria i a la biblioteca t’esperen un orc destraler i un orc saquejador. Els destralers són més resistents i cada cop de destral et treu 24 punts de vida. Els saquejadors es mouen més de pressa i cada tall et treu 15 punts. El senyal damunt del cap indica que preparen un atac. Si et quedes sense vida, pots tornar a començar a la sala dels penons.
 
-La Selena és una guerrera adulta amb els cabells argentats, roba turquesa i una espasa corba. Els sprites 2D tenen un acabat manga amb contorn fosc i ombres en blocs. Té 32 fotogrames per vista per al repòs, la caminada i la cursa, i 40 per al salt i l’espasada. Els atles de partida cobreixen 16 angles. El salt incorpora nou fotogrames d’aterratge.
+La Selena és una guerrera adulta amb els cabells argentats, roba turquesa i una espasa corba. Els sprites d’estil manga parteixen de dibuixos 2D de cos sencer, amb fotogrames intermedis interpolats. Té 32 fotogrames per vista per al repòs, la caminada i la cursa, i 40 per al salt i l’espasada. Els atles de partida cobreixen vuit vistes, incloses les diagonals. El salt incorpora nou fotogrames d’aterratge.
 
 ## Controls
 
@@ -34,7 +34,7 @@ Cada fotograma es renderitza a 264 × 384 píxels. Els fotogrames d’atac tenen
 | Espasa | 14 | 5.040 |
 | Total | 58 | 20.880 |
 
-El botó **Sprites** exporta les imatges del personatge seleccionat. Tria un interval de 8 angles o els 360°. Cada PNG transparent té un fotograma per fila i un grau de l’interval per columna. L’exportació empaqueta els PNG en un ZIP quan cal més d’un full. El nom de cada PNG n’indica els angles i els fotogrames.
+El botó **Sprites** exporta les imatges del personatge seleccionat. Amb la Selena pots triar una vista dibuixada o totes. Amb en Dàmar i la Iria pots exportar un interval de 8 angles o els 360°. Cada PNG transparent té un fotograma per fila i una vista per columna. L’exportació empaqueta els PNG en un ZIP quan cal més d’un full. El nom de cada PNG n’indica els angles i els fotogrames.
 
 Per executar l’escena en local, obre `index.html`. No cal instal·lar dependències ni compilar.
 

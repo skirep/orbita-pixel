@@ -22,7 +22,7 @@ const attackDuration = .57;
 const iriaLandingDuration = .19;
 const actors = {explorador: 'Dàmar', exploradora: 'Iria', selena: 'Selena'};
 const actorFrameCounts = actor => actor==='selena' ? selenaFrames : frameCounts;
-const spriteSize = (action,actor) => actor==='selena' ? 480 : action==='attack' ? attackWidth : spriteWidth;
+const spriteSize = (action,actor) => actor==='selena' ? selenaRaster.width : action==='attack' ? attackWidth : spriteWidth;
 const spriteCanvasHeight = actor => actor==='selena' ? selenaRaster.height : spriteHeight;
 const pitch = 0.22;
 const sinPitch = Math.sin(pitch);
@@ -130,10 +130,6 @@ function model(actor, action, frame) {
   }
   if (Object.hasOwn(orcTypes,actor)) {
     sculptOrc(actor,action,frame,{box,segment,shaped,strip,sculpt});
-    return boxes;
-  }
-  if (actor==='selena') {
-    sculptSelena(action,frame,{box,segment,shaped,strip,sculpt,basis});
     return boxes;
   }
   const duelist=actor==='exploradora';
@@ -280,7 +276,7 @@ function model(actor, action, frame) {
 }
 
 function rasterTriangle(bytes, depth, stride, height, [ax, ay, az], [bx, by, bz], [cx, cy, cz],
-  color, lightA, lightB=lightA, lightC=lightA, manga=false) {
+  color, lightA, lightB=lightA, lightC=lightA) {
   const determinant = (by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
   if(determinant > -.001) return;
   const minX = Math.max(0, Math.floor(Math.min(ax,bx,cx)));
@@ -301,17 +297,10 @@ function rasterTriangle(bytes, depth, stride, height, [ax, ay, az], [bx, by, bz]
       depth[i]=z;
       const tone=lightC+(lightA-lightC)*u+(lightB-lightC)*v;
       const pixel=i*4;
-      if (manga) {
-        const light=tone<.90 ? .75 : tone<1.035 ? 1.0 : tone<1.16 ? 1.17 : 1.28;
-        bytes[pixel]=r*light+(light<1?8:3);
-        bytes[pixel+1]=g*light+(light<1?-4:5);
-        bytes[pixel+2]=b*light+(light<1?14:7);
-      } else {
-        const light=Math.round(tone*42)/42;
-        bytes[pixel]=r*light;
-        bytes[pixel+1]=g*light;
-        bytes[pixel+2]=b*light;
-      }
+      const light=Math.round(tone*42)/42;
+      bytes[pixel]=r*light;
+      bytes[pixel+1]=g*light;
+      bytes[pixel+2]=b*light;
       bytes[pixel+3]=255;
     }
   }
@@ -335,9 +324,8 @@ function pose(actor,action,frame) {
 function spriteFrame(actor, action, frame, angle) {
   const stride=spriteSize(action,actor);
   const isOrc=Object.hasOwn(orcTypes,actor);
-  const manga=actor==='selena';
-  const size=isOrc ? orcSpriteScale : actor==='selena' ? selenaRaster.scale : spriteScale;
-  const foot=isOrc ? orcSpriteFoot : actor==='selena' ? selenaRaster.foot : spriteFoot;
+  const size=isOrc ? orcSpriteScale : spriteScale;
+  const foot=isOrc ? orcSpriteFoot : spriteFoot;
   const height=isOrc ? orcSpriteHeight : spriteCanvasHeight(actor);
   const a=angle*RAD;
   const sin=Math.sin(a), cos=Math.cos(a);
@@ -354,26 +342,19 @@ function spriteFrame(actor, action, frame, angle) {
       const p=projected[a],q=projected[b],r=projected[c],t=projected[d];
       const la=vertexLight?.[a]??light, lb=vertexLight?.[b]??light;
       const lc=vertexLight?.[c]??light, ld=vertexLight?.[d]??light;
-      rasterTriangle(data,depth,stride,height,p,q,r,color,la,lb,lc,manga);
-      rasterTriangle(data,depth,stride,height,p,r,t,color,la,lc,ld,manga);
+      rasterTriangle(data,depth,stride,height,p,q,r,color,la,lb,lc);
+      rasterTriangle(data,depth,stride,height,p,r,t,color,la,lc,ld);
     }
   }
   for(let y=1;y<height-1;y++){
     for(let x=1;x<stride-1;x++){
       const i=y*stride+x;
-      if(depth[i]!==-Infinity) {
-        if (manga && Math.max(depth[i-1],depth[i+1],depth[i-stride],depth[i+stride])-depth[i]>.14) {
-          data[i*4]=Math.round(data[i*4]*.55+12);
-          data[i*4+1]=Math.round(data[i*4+1]*.46+8);
-          data[i*4+2]=Math.round(data[i*4+2]*.59+18);
-        }
-        continue;
-      }
+      if(depth[i]!==-Infinity) continue;
       if(depth[i-1]===-Infinity && depth[i+1]===-Infinity &&
          depth[i-stride]===-Infinity && depth[i+stride]===-Infinity) continue;
-      data[i*4]=manga?29:36;
-      data[i*4+1]=manga?21:29;
-      data[i*4+2]=manga?47:28;
+      data[i*4]=36;
+      data[i*4+1]=29;
+      data[i*4+2]=28;
       data[i*4+3]=255;
     }
   }
@@ -570,28 +551,27 @@ const selenaAtlases=new Map();
 function preloadSelena(){
   for(const action of Object.keys(selenaFrames)){
     if(selenaAtlases.has(action))continue;
-    selenaAtlases.set(action,null);
-    const root=new URL(`./characters/selena-${action}`,document.baseURI);
     const image=new Image();
-    image.src=`${root.href}.webp?v=2`;
-    const layout=fetch(`${root.href}.json?v=2`).then(response=>{
-      if(!response.ok)throw new Error('Missing Selena frame layout');
-      return response.json();
-    });
-    Promise.all([layout,image.decode()]).then(([{scale,frames}])=>{
-      if(Number.isFinite(scale) && scale>0 && frames?.length===selenaDirections*selenaFrames[action]){
-        selenaAtlases.set(action,{image,scale,frames});
-      }
-    }).catch(()=>{ /* The procedural renderer supplies the same poses. */ });
+    const {scale,frames}=selenaLayouts[action];
+    selenaAtlases.set(action,{image,scale,frames});
+    image.onerror=()=>selenaAtlases.delete(action);
+    image.src=new URL(`./characters/selena-${action}.webp?v=3`,document.baseURI).href;
   }
+}
+
+function selenaSprite(action,frame,angle){
+  const atlas=selenaAtlases.get(action);
+  if (!atlas?.image.complete || !atlas.image.naturalWidth) return null;
+  const direction=Math.round(angle/360*selenaDirections)%selenaDirections;
+  const [sx,sy,w,h,left,top]=atlas.frames[direction*selenaFrames[action]+frame];
+  return {image:atlas.image,scale:atlas.scale,sx,sy,w,h,left,top};
 }
 
 function drawPlayer() {
   const position = view([player.x,player.y,player.z]);
   const [x,y] = project(position);
   const selena=player.actor==='selena';
-  const foot=selena ? selenaRaster.foot : spriteFoot;
-  const pixels = camera.focal/position[2]/(selena ? selenaRaster.scale : spriteScale);
+  const pixels = camera.focal/position[2]/spriteScale;
   const cameraAngle = turn(camera.theta-player.facing)/RAD;
   const angleStep=360/(selena ? selenaDirections : 360);
   const angle = Math.round(cameraAngle/angleStep)*angleStep%360;
@@ -619,18 +599,19 @@ function drawPlayer() {
     ? clamp(Math.floor(player.jumpClock/.73*flightFrames),0,flightFrames-1)
     : Math.floor((selena && state!=='idle' ? player.strideClock : player.clock)/pace*count)%count;
   ctx.imageSmoothingEnabled=false;
-  const atlas=selena && selenaAtlases.get(state);
-  if(atlas){
-    const direction=Math.round(angle/angleStep)%selenaDirections;
-    const [sx,sy,w,h,left,top]=atlas.frames[direction*count+frame];
-    const scale=camera.focal/position[2]/atlas.scale;
-    ctx.drawImage(atlas.image,sx,sy,w,h,Math.round(x+left*scale),Math.round(y+top*scale),
-      Math.round(w*scale),Math.round(h*scale));
+  if(selena){
+    const pose=selenaSprite(state,frame,angle) ?? selenaSprite('idle',0,angle);
+    if(pose){
+      const {image,sx,sy,w,h,left,top}=pose;
+      const scale=camera.focal/position[2]/pose.scale;
+      ctx.drawImage(image,sx,sy,w,h,Math.round(x+left*scale),Math.round(y+top*scale),
+        Math.round(w*scale),Math.round(h*scale));
+    }
     setTelemetry(names[state],angle);
     return;
   }
   const image=sprite(player.actor,state,frame,angle);
-  ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-foot*pixels),
+  ctx.drawImage(image,Math.round(x-image.width*pixels/2),Math.round(y-spriteFoot*pixels),
     Math.round(image.width*pixels),Math.round(image.height*pixels));
   setTelemetry(names[state],angle);
 }
@@ -894,7 +875,7 @@ function selectCharacter() {
     for (const clip of warriorPreviews.values()) clip.reset();
   }
   updateWarriorControls();
-  if (player.actor==='selena' && location.protocol!=='file:') preloadSelena();
+  if (player.actor==='selena') preloadSelena();
   if (player.actor!=='exploradora' || location.protocol==='file:') return;
   if (!previewRequested) {
     previewRequested=true;
@@ -1136,13 +1117,19 @@ const anglesPerSheet=8;
 const maxFramesPerSheet=10;
 let exportJob;
 const angleLabel=angle=>String(angle).padStart(3,'0');
-for(let angle=0;angle<360;angle+=anglesPerSheet) {
-  angles.add(new Option(`${angleLabel(angle)}°–${angleLabel(angle+anglesPerSheet-1)}°`,angle));
-}
+const drawnAngles=Array.from({length:selenaDirections},(_,i)=>i*360/selenaDirections);
 
 document.querySelector('#openSprites').addEventListener('click',()=>{
   resetInput();
   exportStatus.textContent='';
+  const drawn=player.actor==='selena';
+  const allText=drawn ? `Totes les vistes (${selenaDirections})` : '0°–359° (ZIP)';
+  const options=drawn ? drawnAngles.map(angle=>new Option(`${angle}°`,angle))
+    : Array.from({length:360/anglesPerSheet},(_,i)=>{
+      const start=i*anglesPerSheet;
+      return new Option(`${angleLabel(start)}°–${angleLabel(start+anglesPerSheet-1)}°`,start);
+    });
+  angles.replaceChildren(new Option(allText,'all'),...options);
   dialog.showModal();
 });
 dialog.addEventListener('close',()=>exportJob?.abort());
@@ -1204,10 +1191,19 @@ exportButton.addEventListener('click',async()=>{
   const count=actorFrameCounts(actor)[action];
   const stride=spriteSize(action,actor);
   const frameHeight=spriteCanvasHeight(actor);
+  const isSelena=actor==='selena';
+  if(isSelena && !selenaSprite(action,0,0)){
+    preloadSelena();
+    exportStatus.textContent='Els fotogrames de la Selena encara s’estan carregant.';
+    return;
+  }
   const all=angles.value==='all';
-  const starts=all ? Array.from({length:360/anglesPerSheet},(_,i)=>i*anglesPerSheet) : [Number(angles.value)];
+  const views=isSelena
+    ? [all ? drawnAngles : [Number(angles.value)]]
+    : (all ? Array.from({length:360/anglesPerSheet},(_,i)=>i*anglesPerSheet) : [Number(angles.value)])
+      .map(start=>Array.from({length:anglesPerSheet},(_,i)=>start+i));
   const sheet=document.createElement('canvas');
-  sheet.width=anglesPerSheet*stride;
+  sheet.width=views[0].length*stride;
   const framesPerSheet=Math.ceil(count/Math.ceil(count/maxFramesPerSheet));
   const output=sheet.getContext('2d');
   const files=[];
@@ -1217,23 +1213,26 @@ exportButton.addEventListener('click',async()=>{
   exportButton.disabled=true;
   try {
     let completed=0;
-    const total=starts.length*count;
-    for(const start of starts) {
+    const total=views.length*count;
+    for(const group of views) {
       for(let first=0;first<count;first+=framesPerSheet) {
         const last=Math.min(count,first+framesPerSheet);
         sheet.height=(last-first)*frameHeight;
         for(let frame=first;frame<last;frame++) {
           signal.throwIfAborted();
-          for(let column=0;column<anglesPerSheet;column++) {
-            output.putImageData(spriteFrame(actor,action,frame,start+column),
-              column*stride,(frame-first)*frameHeight);
+          for(let column=0;column<group.length;column++) {
+            const x=column*stride, y=(frame-first)*frameHeight;
+            if(isSelena){
+              const {image,sx,sy,w,h,left,top}=selenaSprite(action,frame,group[column]);
+              output.drawImage(image,sx,sy,w,h,x+stride/2+left,y+selenaRaster.foot+top,w,h);
+            }else output.putImageData(spriteFrame(actor,action,frame,group[column]),x,y);
           }
           exportStatus.textContent=`Generant ${++completed} de ${total} files…`;
           await new Promise(requestAnimationFrame);
         }
         const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
         if(!blob) throw new Error('No s’ha pogut codificar el PNG.');
-        files.push({name:`${base}-${angleLabel(start)}-${angleLabel(start+anglesPerSheet-1)}-f${first+1}-${last}.png`,blob});
+        files.push({name:`${base}-${angleLabel(group[0])}-${angleLabel(group.at(-1))}-f${first+1}-${last}.png`,blob});
       }
     }
     const multiple=files.length>1;
@@ -1242,11 +1241,11 @@ exportButton.addEventListener('click',async()=>{
     const url=URL.createObjectURL(blob);
     const link=document.createElement('a');
     link.href=url;
-    const range=all ? '360' : `${angleLabel(starts[0])}-${angleLabel(starts[0]+anglesPerSheet-1)}`;
+    const range=all ? (isSelena ? 'totes-les-vistes' : '360') : `${angleLabel(views[0][0])}-${angleLabel(views[0].at(-1))}`;
     link.download=multiple ? `${base}-${range}.zip` : files[0].name;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30_000);
-    exportStatus.textContent=`${count*starts.length*anglesPerSheet} imatges · ${files.length} PNG`;
+    exportStatus.textContent=`${count*views.length*views[0].length} imatges · ${files.length} PNG`;
   } catch(error) {
     if(!signal.aborted) exportStatus.textContent=error.message;
   } finally {
