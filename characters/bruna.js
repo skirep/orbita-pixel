@@ -11,12 +11,13 @@ const Bruna = (() => {
     'combo-02': {poses:['heavy','attack'],swingDuration:.48},
     'combo-03': {poses:['arc','attack','heavy'],swingDuration:.37}
   };
-  const periods = {idle:2.4,walk:.82,run:.50,jump:.73+landingDuration};
+  const periods = {idle:2.4,walk:.82,run:.44,jump:.73+landingDuration};
   const chestPositions = {idle:.29,walk:.30,step:.30,run:.30,dash:.30,jump:.31,land:.39,attack:.37,heavy:.38,arc:.39};
   const poses = new Map();
   const tau = Math.PI*2;
   const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
   const pulse = (x,radius) => Math.max(0,1-Math.abs(x)/radius)**2;
+  let articulation;
   let action = 'combo-01';
   let elapsed = null;
 
@@ -40,6 +41,7 @@ const Bruna = (() => {
           }
           ctx.putImageData(pixels,0,0);
           atlas.source = clean;
+          if(name==='idle') articulation=BrunaMotion.rig(clean,views);
         } catch (error) {
           if (error.name !== 'SecurityError') throw error;
         }
@@ -175,6 +177,9 @@ const Bruna = (() => {
   function draw(ctx,clip,frame,angle,x,y,scale) {
     const state = motion[clip]?.[frame];
     if (!state) return false;
+    if(articulation && (clip==='run' || Object.hasOwn(combos,clip))) {
+      return BrunaMotion.draw(ctx,articulation,clip,frame/frameCounts[clip],angle,x,y,scale,state);
+    }
     const pose = poses.get(state.pose);
     const atlas = pose?.source ? pose : poses.get('idle');
     if (!atlas?.source) return false;

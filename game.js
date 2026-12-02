@@ -1068,7 +1068,7 @@ function simulate(dt) {
   if(castle.walkable(player.x,nextZ,1.4) && !duel.blocks(player.x,nextZ) && !orcEncounter.blocks(player.x,nextZ))player.z=nextZ;
   if(player.x!==nextX) player.vx=0;
   if(player.z!==nextZ) player.vz=0;
-  if (speed && (!striking || strikeTime<.15)) {
+  if (speed && (!striking || (!bruna && strikeTime<.15))) {
     const target=Math.atan2(dx,dz);
     const delta=turn(target-player.facing+Math.PI)-Math.PI;
     player.facing=turn(player.facing+delta*(1-Math.exp(-16*dt)));
