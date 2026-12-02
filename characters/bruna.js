@@ -220,6 +220,23 @@ const Bruna = (() => {
     return true;
   }
 
-  return {directions,raster,landingDuration,frameCounts,load,ready,attack,reset,tick,clock,frameFor,draw,
+  function drawGame(ctx,clip,frame,angle,x,y,scale) {
+    const direction = ((Math.round(angle/360*directions)%directions)+directions)%directions;
+    BrunaBaked.setView(direction);
+    if (!BrunaBaked.hasClip(clip)) return draw(ctx,clip,frame,angle,x,y,scale);
+    if (BrunaBaked.draw(ctx,clip,frame,direction,x,y,scale)) return true;
+
+    // Keep an unanimated, correctly oriented pose visible while the sheet loads.
+    // Never fall back to procedural motion for the two baked clips.
+    const atlas = poses.get('idle');
+    if (!atlas?.source) return false;
+    const [sx,sy,sw,sh,left,top,w,h] = atlas.views[direction];
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(atlas.source,sx,sy,sw,sh,Math.round(x+left*scale),
+      Math.round(y+top*scale),Math.round(w*scale),Math.round(h*scale));
+    return true;
+  }
+
+  return {directions,raster,landingDuration,frameCounts,load,ready,attack,reset,tick,clock,frameFor,draw,drawGame,
     get attacking() {return elapsed !== null;}};
 })();

@@ -10,6 +10,8 @@ La Selena és una guerrera adulta amb els cabells argentats, roba turquesa i una
 
 La Bruna té set animacions de cos sencer en vuit direccions. Les poses clau 2D es combinen amb respiració, compressió, transferència de pes i moviment secundari amortit. Pots exportar 2.752 fotogrames en cel·les transparents de 512 × 512 px des del botó **Sprites**.
 
+En aquesta branca de prova, la cursa i el primer combo de la Bruna reprodueixen 48 fotogrames desats per cadascuna de les vuit vistes, sense animar les extremitats ni deformar el dibuix durant la partida. La resta de clips i personatges no canvien. Els atles WebP sense pèrdua preserven l’ancoratge de les cel·les transparents de 512 × 512. Es generen amb `scripts/bake-bruna.py`.
+
 ## Controls
 
 | Acció | Pantalla tàctil | Teclat i ratolí |
