@@ -576,7 +576,8 @@ function drawPlayer() {
   if (player.actor==='bruna') {
     const {clip,frame}=Bruna.frameFor(player);
     const step=360/Bruna.directions;
-    const angle=Math.round(cameraAngle/step)*step%360;
+    // Bruna's atlas lists the right-facing profile at 90°, opposite to the camera bearing.
+    const angle=(360-Math.round(cameraAngle/step)*step)%360;
     Bruna.draw(ctx,clip,frame,angle,x,y,camera.focal/position[2]/Bruna.raster.pixelsPerUnit);
     setTelemetry(WarriorSprites.names[clip] ?? names[clip],angle);
     return;
