@@ -20,7 +20,7 @@ const orcSpriteFoot = 382;
 const orcSpriteHeight = 432;
 const attackDuration = .57;
 const iriaLandingDuration = .19;
-const actors = {explorador: 'Dàmar', exploradora: 'Iria', selena: 'Selena'};
+const actors = {explorador: 'Dàmar', exploradora: 'Iria', selena: 'Selena', bruna: 'Bruna'};
 const actorFrameCounts = actor => actor==='selena' ? selenaFrames : frameCounts;
 const spriteSize = (action,actor) => actor==='selena' ? selenaRaster.width : action==='attack' ? attackWidth : spriteWidth;
 const spriteCanvasHeight = actor => actor==='selena' ? selenaRaster.height : spriteHeight;
@@ -573,6 +573,14 @@ function drawPlayer() {
   const selena=player.actor==='selena';
   const pixels = camera.focal/position[2]/spriteScale;
   const cameraAngle = turn(camera.theta-player.facing)/RAD;
+  if (player.actor==='bruna') {
+    const {clip,frame}=Bruna.frameFor(player);
+    const step=360/Bruna.directions;
+    const angle=Math.round(cameraAngle/step)*step%360;
+    Bruna.draw(ctx,clip,frame,angle,x,y,camera.focal/position[2]/Bruna.raster.pixelsPerUnit);
+    setTelemetry(WarriorSprites.names[clip] ?? names[clip],angle);
+    return;
+  }
   const angleStep=360/(selena ? selenaDirections : 360);
   const angle = Math.round(cameraAngle/angleStep)*angleStep%360;
   const pose = activeWarrior()?.sample(cameraAngle) ?? sampleIriaPreview(cameraAngle);
@@ -864,18 +872,27 @@ let warrior, warriorRequest, previewRequested=false;
 const warriorPreviews=new Map();
 const activeWarrior=()=>player.actor==='exploradora' ? warrior : undefined;
 function updateWarriorControls() {
-  warriorQuality.hidden=warriorCombo.hidden=!activeWarrior();
+  warriorQuality.hidden=!activeWarrior();
+  warriorCombo.hidden=!activeWarrior() && player.actor!=='bruna';
 }
 function selectCharacter() {
   if (!Object.hasOwn(actors,character.value)) return;
+  const switchingBruna=character.value==='bruna' || player.actor==='bruna';
   player.actor=character.value;
   player.clock=player.strideClock=0;
+  if(switchingBruna){
+    player.attackClock=attackDuration;
+    player.landingClock=0;
+    player.state=player.y>0 ? 'jump' : 'idle';
+    Bruna.reset();
+  }
   activeWarrior()?.reset();
   if (player.actor==='exploradora') {
     for (const clip of warriorPreviews.values()) clip.reset();
   }
   updateWarriorControls();
   if (player.actor==='selena') preloadSelena();
+  if (player.actor==='bruna') Bruna.load();
   if (player.actor!=='exploradora' || location.protocol==='file:') return;
   if (!previewRequested) {
     previewRequested=true;
@@ -899,7 +916,7 @@ character.addEventListener('change',selectCharacter);
 warriorQuality.addEventListener('change',()=>activeWarrior()?.setQuality(warriorQuality.value));
 const requestedCharacter=new URLSearchParams(location.search).get('character');
 if(requestedCharacter==='iria') character.value='exploradora';
-if(requestedCharacter==='selena') character.value='selena';
+if(requestedCharacter==='selena' || requestedCharacter==='bruna') character.value=requestedCharacter;
 selectCharacter();
 function resetInput() {
   keys.clear();
@@ -927,6 +944,7 @@ function resetPlayer(){
     strideClock:0,attackClock:attackDuration
   });
   activeWarrior()?.reset();
+  Bruna.reset();
 }
 duelButton.addEventListener('click',()=>{
   if (!player.health) return;
@@ -1021,18 +1039,22 @@ function simulate(dt) {
   const strength=Math.hypot(x,f);
   const run=runPointer!==null || down('ShiftLeft','ShiftRight') || Math.hypot(movement.input.x,movement.input.y)>.87;
   const packedWarrior=activeWarrior();
+  const bruna=player.actor==='bruna' ? Bruna : null;
+  bruna?.tick(dt);
   if(attackRequested) {
-    if (player.y===0 && (packedWarrior ? !packedWarrior.attacking : player.attackClock>=attackDuration)) {
+    if (player.y===0 && (bruna || packedWarrior ? !(bruna ?? packedWarrior).attacking : player.attackClock>=attackDuration)) {
       const target=orcEncounter.target();
       player.facing=target ? Math.atan2(target.x-player.x,target.z-player.z) : duel.playerAim();
     }
-    if(packedWarrior) packedWarrior.attack(warriorCombo.value);
+    if(bruna) {
+      if(player.y===0) bruna.attack(warriorCombo.value);
+    } else if(packedWarrior) packedWarrior.attack(warriorCombo.value);
     else if(player.attackClock>=attackDuration) player.attackClock=0;
   }
   attackRequested=false;
   player.attackClock=Math.min(attackDuration,player.attackClock+dt);
-  const striking=packedWarrior ? packedWarrior.attacking : player.attackClock<attackDuration;
-  const strikeTime=packedWarrior ? packedWarrior.attackTime : player.attackClock;
+  const striking=bruna?.attacking ?? packedWarrior?.attacking ?? (player.attackClock<attackDuration);
+  const strikeTime=bruna ? bruna.clock() : packedWarrior?.attackTime ?? player.attackClock;
   const speed=(striking ? 1.2 : run ? 6.2 : 2.75)*clamp((strength-.09)/.91,0,1);
   const theta=camera.theta;
   const dx=speed ? (x*Math.cos(theta)-f*Math.sin(theta))/strength : 0;
@@ -1050,7 +1072,7 @@ function simulate(dt) {
     const delta=turn(target-player.facing+Math.PI)-Math.PI;
     player.facing=turn(player.facing+delta*(1-Math.exp(-16*dt)));
   }
-  if(jumpRequested && player.y===0 && player.vy===0) {
+  if(jumpRequested && player.y===0 && player.vy===0 && !bruna?.attacking) {
     if(packedWarrior) packedWarrior.prepareJump();
     else {
       player.vy=6.1;
@@ -1070,7 +1092,7 @@ function simulate(dt) {
     if (player.y===0) {
       player.vy=0;
       player.landingClock=player.actor==='exploradora' ? iriaLandingDuration :
-        player.actor==='selena' ? selenaLandingDuration : .12;
+        player.actor==='selena' ? selenaLandingDuration : bruna?.landingDuration ?? .12;
     }
   }
   const velocity=Math.hypot(player.vx,player.vz);
@@ -1080,6 +1102,7 @@ function simulate(dt) {
   orcEncounter.tick(dt,striking ? strikeTime : null);
   if (!player.health) {
     packedWarrior?.reset();
+    bruna?.reset();
     return;
   }
   packedWarrior?.tick(dt,movementState,player.jumpClock/(2*6.1/16.7));
@@ -1122,7 +1145,14 @@ const drawnAngles=Array.from({length:selenaDirections},(_,i)=>i*360/selenaDirect
 document.querySelector('#openSprites').addEventListener('click',()=>{
   resetInput();
   exportStatus.textContent='';
-  const drawn=player.actor==='selena';
+  const bruna=player.actor==='bruna';
+  const drawn=player.actor==='selena' || bruna;
+  const actions=bruna ? Object.keys(Bruna.frameCounts) : Object.keys(frameCounts);
+  const selected=animationSelect.value;
+  const actionOptions=actions.map(action=>new Option(WarriorSprites.names[action] ?? names[action],action));
+  if(bruna) actionOptions.unshift(new Option('Totes les animacions','all'));
+  animationSelect.replaceChildren(...actionOptions);
+  if(actions.includes(selected) || (bruna && selected==='all')) animationSelect.value=selected;
   const allText=drawn ? `Totes les vistes (${selenaDirections})` : '0°–359° (ZIP)';
   const options=drawn ? drawnAngles.map(angle=>new Option(`${angle}°`,angle))
     : Array.from({length:360/anglesPerSheet},(_,i)=>{
@@ -1188,9 +1218,16 @@ async function zipSheets(files) {
 exportButton.addEventListener('click',async()=>{
   const actor=player.actor;
   const action=animationSelect.value;
-  const count=actorFrameCounts(actor)[action];
-  const stride=spriteSize(action,actor);
-  const frameHeight=spriteCanvasHeight(actor);
+  const bruna=actor==='bruna' ? Bruna : null;
+  const counts=bruna?.frameCounts ?? actorFrameCounts(actor);
+  const clips=bruna && action==='all' ? Object.keys(counts) : [action];
+  const stride=bruna?.raster.width ?? spriteSize(action,actor);
+  const frameHeight=bruna?.raster.height ?? spriteCanvasHeight(actor);
+  if(bruna && !bruna.ready()){
+    bruna.load();
+    exportStatus.textContent='Els fotogrames de la Bruna encara s’estan carregant.';
+    return;
+  }
   const isSelena=actor==='selena';
   if(isSelena && !selenaSprite(action,0,0)){
     preloadSelena();
@@ -1198,13 +1235,13 @@ exportButton.addEventListener('click',async()=>{
     return;
   }
   const all=angles.value==='all';
-  const views=isSelena
+  const views=(isSelena || bruna)
     ? [all ? drawnAngles : [Number(angles.value)]]
     : (all ? Array.from({length:360/anglesPerSheet},(_,i)=>i*anglesPerSheet) : [Number(angles.value)])
       .map(start=>Array.from({length:anglesPerSheet},(_,i)=>start+i));
   const sheet=document.createElement('canvas');
   sheet.width=views[0].length*stride;
-  const framesPerSheet=Math.ceil(count/Math.ceil(count/maxFramesPerSheet));
+  const sheetLimit=bruna ? 8 : maxFramesPerSheet;
   const output=sheet.getContext('2d');
   const files=[];
   const base=`orbita-pixel-${actor}-${action}`;
@@ -1213,26 +1250,32 @@ exportButton.addEventListener('click',async()=>{
   exportButton.disabled=true;
   try {
     let completed=0;
-    const total=views.length*count;
-    for(const group of views) {
-      for(let first=0;first<count;first+=framesPerSheet) {
-        const last=Math.min(count,first+framesPerSheet);
-        sheet.height=(last-first)*frameHeight;
-        for(let frame=first;frame<last;frame++) {
-          signal.throwIfAborted();
-          for(let column=0;column<group.length;column++) {
-            const x=column*stride, y=(frame-first)*frameHeight;
-            if(isSelena){
-              const {image,sx,sy,w,h,left,top}=selenaSprite(action,frame,group[column]);
-              output.drawImage(image,sx,sy,w,h,x+stride/2+left,y+selenaRaster.foot+top,w,h);
-            }else output.putImageData(spriteFrame(actor,action,frame,group[column]),x,y);
+    const total=views.length*clips.reduce((sum,clip)=>sum+counts[clip],0);
+    for(const clip of clips) {
+      const count=counts[clip];
+      const framesPerSheet=Math.ceil(count/Math.ceil(count/sheetLimit));
+      for(const group of views) {
+        for(let first=0;first<count;first+=framesPerSheet) {
+          const last=Math.min(count,first+framesPerSheet);
+          sheet.height=(last-first)*frameHeight;
+          for(let frame=first;frame<last;frame++) {
+            signal.throwIfAborted();
+            for(let column=0;column<group.length;column++) {
+              const x=column*stride, y=(frame-first)*frameHeight;
+              if(bruna){
+                bruna.draw(output,clip,frame,group[column],x+stride/2,y+bruna.raster.foot,1);
+              }else if(isSelena){
+                const {image,sx,sy,w,h,left,top}=selenaSprite(clip,frame,group[column]);
+                output.drawImage(image,sx,sy,w,h,x+stride/2+left,y+selenaRaster.foot+top,w,h);
+              }else output.putImageData(spriteFrame(actor,clip,frame,group[column]),x,y);
+            }
+            exportStatus.textContent=`Generant ${++completed} de ${total} files…`;
+            await new Promise(requestAnimationFrame);
           }
-          exportStatus.textContent=`Generant ${++completed} de ${total} files…`;
-          await new Promise(requestAnimationFrame);
+          const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
+          if(!blob) throw new Error('No s’ha pogut codificar el PNG.');
+          files.push({name:`orbita-pixel-${actor}-${clip}-${angleLabel(group[0])}-${angleLabel(group.at(-1))}-f${first+1}-${last}.png`,blob});
         }
-        const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
-        if(!blob) throw new Error('No s’ha pogut codificar el PNG.');
-        files.push({name:`${base}-${angleLabel(group[0])}-${angleLabel(group.at(-1))}-f${first+1}-${last}.png`,blob});
       }
     }
     const multiple=files.length>1;
@@ -1241,11 +1284,11 @@ exportButton.addEventListener('click',async()=>{
     const url=URL.createObjectURL(blob);
     const link=document.createElement('a');
     link.href=url;
-    const range=all ? (isSelena ? 'totes-les-vistes' : '360') : `${angleLabel(views[0][0])}-${angleLabel(views[0].at(-1))}`;
+    const range=all ? (isSelena || bruna ? 'totes-les-vistes' : '360') : `${angleLabel(views[0][0])}-${angleLabel(views[0].at(-1))}`;
     link.download=multiple ? `${base}-${range}.zip` : files[0].name;
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30_000);
-    exportStatus.textContent=`${count*views.length*views[0].length} imatges · ${files.length} PNG`;
+    exportStatus.textContent=`${total*views[0].length} imatges · ${files.length} PNG`;
   } catch(error) {
     if(!signal.aborted) exportStatus.textContent=error.message;
   } finally {
